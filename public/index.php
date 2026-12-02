@@ -99,7 +99,7 @@ switch ($action) {
 
 
     // RUTAS DE ENCUESTADOR
-    case 'panel_encuestador': 
+        case 'panel_encuestador':
         $encuestadorController->mostrarPanel();
         break;
     case 'hoja_encuestador':
