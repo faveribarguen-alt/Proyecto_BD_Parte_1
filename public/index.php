@@ -12,6 +12,7 @@ require_once __DIR__ . '/../app/controllers/PuntoController.php';
 require_once __DIR__ . '/../app/controllers/HojaRutaController.php';
 require_once __DIR__ . '/../app/controllers/InformeController.php';
 require_once __DIR__ . '/../app/controllers/DashboardController.php';
+require_once __DIR__ . '/../app/controllers/EncuestadorController.php';
 
 $action = $_GET['action'] ?? $_POST['action'] ?? 'login';
 
@@ -22,6 +23,7 @@ $puntoController = new PuntoController();
 $hojaRutaController = new HojaRutaController();
 $informeController = new InformeController();
 $dashboardController = new DashboardController();
+$encuestadorController = new EncuestadorController();
 
 switch ($action) {
     case 'login':
@@ -95,11 +97,23 @@ switch ($action) {
         $puntoController->mostrarPuntos();
         break;
 
-    // PANELES EN CONSTRUCCIÓN (se reemplazan cuando se desarrolle cada módulo)
-    case 'panel_encuestador':
-        requerirRol([3]);
-        echo "<h2>Panel del encuestador (en construcción)</h2><a href='index.php?action=logout'>Cerrar sesión</a>";
+
+    // RUTAS DE ENCUESTADOR
+    case 'panel_encuestador': 
+        $encuestadorController->mostrarPanel();
         break;
+    case 'hoja_encuestador':
+        $encuestadorController->mostrarHoja();
+        break;
+    case 'encuesta_nueva':
+        $encuestadorController->nuevaEncuesta();
+        break;
+    case 'encuesta_guardar':
+        $encuestadorController->guardarEncuesta();
+        break;
+
+
+    // PANELES EN CONSTRUCCIÓN (se reemplazan cuando se desarrolle cada módulo)
     case 'panel_calidad':
         requerirRol([4]);
         echo "<h2>Panel de calidad (en construcción)</h2><a href='index.php?action=logout'>Cerrar sesión</a>";
