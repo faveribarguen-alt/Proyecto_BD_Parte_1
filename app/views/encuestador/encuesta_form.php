@@ -43,7 +43,7 @@
         </div>
 
         <h3>Menores encuestados</h3>
-        <p class="ayuda">La edad debe corresponder a la fecha de nacimiento el día de la visita.</p>
+        <p class="ayuda">Agrega un menor por cada uno que encuestaste; si en la visita no hubo menores, deja la lista vacía. La edad debe corresponder a la fecha de nacimiento el día de la visita.</p>
 
         <div id="lista-menores">
             <?php foreach (($viejo['menores'] ?? []) as $m): ?>

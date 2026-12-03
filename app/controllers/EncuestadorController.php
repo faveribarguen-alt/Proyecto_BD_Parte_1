@@ -145,10 +145,7 @@ class EncuestadorController {
             $errores[] = 'Las observaciones no pueden pasar de 1000 caracteres.';
         }
 
-        $total = count($datos['menores']);
-        if ($total < 1) {
-            $errores[] = 'Registra al menos un menor encuestado.';
-        } elseif ($total > 10) {
+        if (count($datos['menores']) > 10) {
             $errores[] = 'Máximo 10 menores por encuesta.';
         }
 

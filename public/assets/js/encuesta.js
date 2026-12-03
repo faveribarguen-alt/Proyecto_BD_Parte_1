@@ -19,9 +19,4 @@ document.addEventListener('DOMContentLoaded', function () {
             evento.target.closest('.fila-menor').remove();
         }
     });
-
-    // Siempre debe haber al menos una fila
-    if (lista.children.length === 0) {
-        agregarFila();
-    }
 });
