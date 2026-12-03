@@ -13,6 +13,7 @@ require_once __DIR__ . '/../app/controllers/HojaRutaController.php';
 require_once __DIR__ . '/../app/controllers/InformeController.php';
 require_once __DIR__ . '/../app/controllers/DashboardController.php';
 require_once __DIR__ . '/../app/controllers/EncuestadorController.php';
+require_once __DIR__ . '/../app/controllers/CalidadController.php';
 
 $action = $_GET['action'] ?? $_POST['action'] ?? 'login';
 
@@ -24,6 +25,7 @@ $hojaRutaController = new HojaRutaController();
 $informeController = new InformeController();
 $dashboardController = new DashboardController();
 $encuestadorController = new EncuestadorController();
+$calidadController = new CalidadController();
 
 switch ($action) {
     case 'login':
@@ -113,11 +115,19 @@ switch ($action) {
         break;
 
 
-    // PANELES EN CONSTRUCCIÓN (se reemplazan cuando se desarrolle cada módulo)
+    // RUTAS DE CALIDAD
     case 'panel_calidad':
-        requerirRol([4]);
-        echo "<h2>Panel de calidad (en construcción)</h2><a href='index.php?action=logout'>Cerrar sesión</a>";
+        $calidadController->mostrarPanel();
         break;
+    case 'revisar_encuesta':
+        $calidadController->revisar();
+        break;
+    case 'revision_guardar':
+        $calidadController->guardarRevision();
+        break;
+
+
+    // RUTAS DE ADMINISTRADOR
     case 'panel_admin':
         requerirRol([5]);
         echo "<h2>Panel del administrador (en construcción)</h2><a href='index.php?action=logout'>Cerrar sesión</a>";
