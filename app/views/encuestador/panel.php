@@ -1,47 +1,195 @@
+<?php
+// Resumen para las tarjetas de arriba
+$totalHojas = count($hojas ?? []);
+$hojasEnCampo = 0;
+$totalVisitas = 0;
+$totalRealizadas = 0;
+
+foreach (($hojas ?? []) as $h) {
+    if ($h['estado'] === 'en_campo') {
+        $hojasEnCampo++;
+    }
+    $totalVisitas += (int) $h['total'];
+    $totalRealizadas += (int) $h['realizadas'];
+}
+
+$visitasPendientes = $totalVisitas - $totalRealizadas;
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mis hojas de ruta</title>
+    <title>Mis hojas de ruta | ENCUESTAS360</title>
+
+    <link rel="stylesheet" href="assets/css/stylesVentanilla.css">
+    <link rel="stylesheet" href="assets/css/stylesPanel.css">
     <link rel="stylesheet" href="assets/css/stylesEncuestador.css">
 </head>
 <body>
-<?php require __DIR__ . '/../layouts/menu_encuestador.php'; ?>
 
-<main class="contenedor">
-    <h2>Mis hojas de ruta</h2>
+<?php require __DIR__ . '/../layouts/menu.php'; ?>
+
+<main class="ventanilla-main">
+
+    <header class="dashboard-header">
+        <div>
+            <span class="dashboard-label">PANEL DE CAMPO</span>
+
+            <h1>Mis hojas de ruta</h1>
+
+            <p>Consulta tus visitas asignadas y registra las encuestas.</p>
+        </div>
+
+        <div class="header-date">
+            <span>FECHA DE HOY</span>
+            <strong><?= date('d/m/Y') ?></strong>
+        </div>
+    </header>
+
     <?php mostrarMensaje(); ?>
-    <p class="ayuda">Puedes registrar encuestas cuando ventanilla te entrega la hoja y queda <strong>EN_CAMPO</strong>.</p>
 
-    <table>
-        <thead>
-            <tr>
-                <th>N.º</th>
-                <th>Fecha de visita</th>
-                <th>Visitas</th>
-                <th>Realizadas</th>
-                <th>Estado</th>
-                <th></th>
-            </tr>
-        </thead>
-        <tbody>
-            <?php if (!empty($hojas)): ?>
-                <?php foreach ($hojas as $h): ?>
+    <section class="stats-grid">
+
+        <article class="stat-card">
+            <div class="stat-icon purple">▤</div>
+            <div>
+                <span>Hojas asignadas</span>
+                <h2><?= $totalHojas ?></h2>
+                <small>En total</small>
+            </div>
+        </article>
+
+        <article class="stat-card">
+            <div class="stat-icon green">➤</div>
+            <div>
+                <span>Hojas en campo</span>
+                <h2><?= $hojasEnCampo ?></h2>
+                <small>Listas para encuestar</small>
+            </div>
+        </article>
+
+        <article class="stat-card">
+            <div class="stat-icon lavender">✓</div>
+            <div>
+                <span>Encuestas realizadas</span>
+                <h2><?= $totalRealizadas ?></h2>
+                <small>De <?= $totalVisitas ?> visitas</small>
+            </div>
+        </article>
+
+        <article class="stat-card">
+            <div class="stat-icon orange">◷</div>
+            <div>
+                <span>Visitas pendientes</span>
+                <h2><?= $visitasPendientes ?></h2>
+                <small>Por registrar</small>
+            </div>
+        </article>
+
+    </section>
+
+    <section class="alert-card">
+        <div class="alert-icon">!</div>
+
+        <div>
+            <h3>¿Cuándo puedo registrar encuestas?</h3>
+            <p>
+                Podrás registrar encuestas cuando ventanilla te entregue la hoja
+                y esta quede en estado <strong>En campo</strong>.
+            </p>
+        </div>
+    </section>
+
+    <section class="table-section">
+
+        <div class="section-heading">
+            <div>
+                <h2>Hojas de ruta asignadas</h2>
+                <p>Abre una hoja para ver sus visitas.</p>
+            </div>
+
+            <span class="section-pill"><?= $totalHojas ?> hoja(s)</span>
+        </div>
+
+        <div class="table-responsive">
+
+            <table class="requests-table">
+
+                <thead>
                     <tr>
-                        <td><?= (int) $h['id_carga'] ?></td>
-                        <td><?= htmlspecialchars($h['fecha_visita']) ?></td>
-                        <td><?= (int) $h['total'] ?></td>
-                        <td><?= (int) $h['realizadas'] ?></td>
-                        <td><span class="badge"><?= htmlspecialchars(strtoupper($h['estado'])) ?></span></td>
-                        <td><a href="index.php?action=hoja_encuestador&id=<?= (int) $h['id_carga'] ?>">Abrir</a></td>
+                        <th>N.º de hoja</th>
+                        <th>Fecha de visita</th>
+                        <th>Avance</th>
+                        <th>Estado</th>
+                        <th>Acción</th>
                     </tr>
-                <?php endforeach; ?>
-            <?php else: ?>
-                <tr><td colspan="6" class="centro">Todavía no tienes hojas de ruta asignadas.</td></tr>
-            <?php endif; ?>
-        </tbody>
-    </table>
+                </thead>
+
+                <tbody>
+
+                <?php if (!empty($hojas)): ?>
+
+                    <?php foreach ($hojas as $h): ?>
+                        <?php
+                            $total = (int) $h['total'];
+                            $hechas = (int) $h['realizadas'];
+                            $porcentaje = $total > 0 ? round($hechas * 100 / $total) : 0;
+                        ?>
+                        <tr>
+                            <td><strong>#<?= (int) $h['id_carga'] ?></strong></td>
+
+                            <td>
+                                <?= !empty($h['fecha_visita'])
+                                    ? date('d/m/Y', strtotime($h['fecha_visita']))
+                                    : 'Sin fecha' ?>
+                            </td>
+
+                            <td class="progress-cell">
+                                <div class="progress-bar">
+                                    <span style="width: <?= $porcentaje ?>%"></span>
+                                </div>
+                                <small><?= $hechas ?> de <?= $total ?> visitas</small>
+                            </td>
+
+                            <td>
+                                <span class="status-badge st-<?= htmlspecialchars($h['estado']) ?>">
+                                    <?= htmlspecialchars(ucfirst(str_replace('_', ' ', $h['estado']))) ?>
+                                </span>
+                            </td>
+
+                            <td>
+                                <a class="delivery-view-btn"
+                                   href="index.php?action=hoja_encuestador&id=<?= (int) $h['id_carga'] ?>">
+                                    Abrir
+                                </a>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+
+                <?php else: ?>
+
+                    <tr>
+                        <td colspan="5" class="empty-table">
+                            Todavía no tienes hojas de ruta asignadas.
+                        </td>
+                    </tr>
+
+                <?php endif; ?>
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </section>
+
+    <footer class="dashboard-footer">
+        ENCUESTAS360 © <?= date('Y') ?> · Sistema de gestión de encuestas
+    </footer>
+
 </main>
+
 </body>
 </html>

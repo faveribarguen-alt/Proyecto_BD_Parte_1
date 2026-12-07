@@ -13,11 +13,25 @@ class DashboardModel {
     public function totales() {
         $query = "SELECT
                     (SELECT COUNT(*) FROM solicitudes) AS total,
+
                     (SELECT COUNT(*) FROM solicitudes
-                      WHERE estado = 'radicada' AND id_carga IS NULL) AS pendientes,
+                    WHERE estado = 'radicada'
+                    AND id_carga IS NULL) AS pendientes,
+
                     (SELECT COUNT(*) FROM v_solicitudes_por_vencer
-                      WHERE dias_restantes < 0) AS vencidas,
-                    (SELECT COUNT(*) FROM cargas WHERE estado = 'en_campo') AS en_campo";
+                    WHERE dias_restantes < 0) AS vencidas,
+
+                    (SELECT COUNT(*) FROM cargas
+                    WHERE estado = 'en_campo') AS en_campo,
+
+                    (SELECT COUNT(*) FROM cargas
+                    WHERE estado = 'programada') AS programadas,
+
+                    (SELECT COUNT(*) FROM solicitudes
+                    WHERE estado IN ('apto', 'no_apto')) AS finalizadas,
+
+                    (SELECT COUNT(*) FROM solicitudes
+                    WHERE estado = 'devuelta') AS devueltas";
 
         $stmt = $this->conn->prepare($query);
         $stmt->execute();
@@ -60,6 +74,26 @@ class DashboardModel {
                   INNER JOIN comunas c ON c.id_comuna = b.id_comuna
                   GROUP BY c.nombre
                   ORDER BY total DESC;";
+
+        $stmt = $this->conn->prepare($query);
+        $stmt->execute();
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    // Solicitudes que requieren atención prioritaria
+    public function alertasPrioritarias() {
+        $query = "SELECT
+                    id_solicitud,
+                    radicado,
+                    estado,
+                    fecha_limite,
+                    dias_restantes,
+                    zona
+                FROM v_solicitudes_por_vencer
+                WHERE dias_restantes <= 3
+                ORDER BY dias_restantes ASC
+                LIMIT 10";
 
         $stmt = $this->conn->prepare($query);
         $stmt->execute();

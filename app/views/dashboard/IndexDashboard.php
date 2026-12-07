@@ -3,63 +3,249 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard</title>
+    <title>Dashboard | ENCUESTAS360</title>
+
+    <link rel="stylesheet" href="assets/css/stylesVentanilla.css">
+    <link rel="stylesheet" href="assets/css/stylesPanel.css">
     <link rel="stylesheet" href="assets/css/stylesDashboard.css">
 </head>
 <body>
-<?php require __DIR__ . '/../layouts/menu_admin.php'; ?>
 
-<main class="contenedor">
-    <h2>Dashboard</h2>
+<?php require __DIR__ . '/../layouts/menu.php'; ?>
 
-    <section class="tarjetas">
-        <article class="tarjeta-dato">
-            <span class="numero"><?= (int) $totales['total'] ?></span>
-            <span class="etiqueta">Solicitudes en total</span>
+<main class="ventanilla-main">
+
+    <header class="dashboard-header">
+        <div>
+            <span class="dashboard-label">PANEL DE ADMINISTRACIÓN</span>
+
+            <h1>Dashboard</h1>
+
+            <p>Resumen general de solicitudes y actividad del sistema.</p>
+        </div>
+
+        <div class="header-date">
+            <span>FECHA DE HOY</span>
+            <strong><?= date('d/m/Y') ?></strong>
+        </div>
+    </header>
+
+    <?php if ((int) $totales['vencidas'] > 0): ?>
+        <section class="alert-card danger">
+            <div class="alert-icon">!</div>
+
+            <div>
+                <h3>Solicitudes vencidas</h3>
+                <p>
+                    Hay <strong><?= (int) $totales['vencidas'] ?></strong>
+                    solicitudes con la fecha límite vencida.
+                    Revisa la tabla de alertas para darles seguimiento.
+                </p>
+            </div>
+        </section>
+    <?php endif; ?>
+
+    <!-- Indicadores principales -->
+    <section class="stats-grid">
+
+        <article class="stat-card">
+            <div class="stat-icon purple">▤</div>
+            <div>
+                <span>Solicitudes en total</span>
+                <h2><?= (int) $totales['total'] ?></h2>
+                <small>Registradas en el sistema</small>
+            </div>
         </article>
 
-        <article class="tarjeta-dato">
-            <span class="numero"><?= (int) $totales['pendientes'] ?></span>
-            <span class="etiqueta">Pendientes de asignar</span>
+        <article class="stat-card">
+            <div class="stat-icon orange">◷</div>
+            <div>
+                <span>Pendientes de asignar</span>
+                <h2><?= (int) $totales['pendientes'] ?></h2>
+                <small>Requieren asignación</small>
+            </div>
         </article>
 
-        <article class="tarjeta-dato alerta">
-            <span class="numero"><?= (int) $totales['vencidas'] ?></span>
-            <span class="etiqueta">Vencidas</span>
+        <article class="stat-card">
+            <div class="stat-icon red">!</div>
+            <div>
+                <span>Solicitudes vencidas</span>
+                <h2><?= (int) $totales['vencidas'] ?></h2>
+                <small>Requieren seguimiento</small>
+            </div>
         </article>
 
-        <article class="tarjeta-dato">
-            <span class="numero"><?= (int) $totales['en_campo'] ?></span>
-            <span class="etiqueta">Hojas de ruta en campo</span>
+        <article class="stat-card">
+            <div class="stat-icon green">➤</div>
+            <div>
+                <span>Hojas de ruta en campo</span>
+                <h2><?= (int) $totales['en_campo'] ?></h2>
+                <small>En proceso de atención</small>
+            </div>
         </article>
+
     </section>
 
-    <section class="graficos">
-        <article class="grafico">
+    <section class="stats-grid cols-3">
+
+        <article class="stat-card">
+            <div class="stat-icon green">✓</div>
+            <div>
+                <span>Encuestas finalizadas</span>
+                <h2><?= (int) $totales['finalizadas'] ?></h2>
+                <small>Aptas y no aptas</small>
+            </div>
+        </article>
+
+        <article class="stat-card">
+            <div class="stat-icon lavender">▦</div>
+            <div>
+                <span>Hojas de ruta programadas</span>
+                <h2><?= (int) $totales['programadas'] ?></h2>
+                <small>Pendientes de entrega</small>
+            </div>
+        </article>
+
+        <article class="stat-card">
+            <div class="stat-icon orange">↩</div>
+            <div>
+                <span>Solicitudes devueltas</span>
+                <h2><?= (int) $totales['devueltas'] ?></h2>
+                <small>Devueltas por calidad</small>
+            </div>
+        </article>
+
+    </section>
+
+    <!-- Alertas prioritarias -->
+    <section class="table-section">
+
+        <div class="section-heading">
+            <div>
+                <h2>Alertas prioritarias</h2>
+                <p>Solicitudes que requieren atención inmediata.</p>
+            </div>
+
+            <span class="section-pill">
+                <?= count($alertas) ?> alertas
+            </span>
+        </div>
+
+        <div class="table-responsive">
+
+            <table class="requests-table">
+
+                <thead>
+                    <tr>
+                        <th>Radicado</th>
+                        <th>Estado</th>
+                        <th>Fecha límite</th>
+                        <th>Situación</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                <?php if (!empty($alertas)): ?>
+
+                    <?php foreach ($alertas as $alerta): ?>
+                        <?php $dias = (int) $alerta['dias_restantes']; ?>
+                        <tr>
+                            <td>
+                                <strong><?= htmlspecialchars($alerta['radicado']) ?></strong>
+                            </td>
+
+                            <td>
+                                <span class="status-badge st-<?= htmlspecialchars($alerta['estado']) ?>">
+                                    <?= htmlspecialchars(ucfirst(str_replace('_', ' ', $alerta['estado']))) ?>
+                                </span>
+                            </td>
+
+                            <td>
+                                <?= date('d/m/Y', strtotime($alerta['fecha_limite'])) ?>
+                            </td>
+
+                            <td>
+                                <?php if ($dias < 0): ?>
+                                    <span class="status-badge status-danger">
+                                        Vencida hace <?= abs($dias) ?> días
+                                    </span>
+                                <?php elseif ($dias === 0): ?>
+                                    <span class="status-badge status-warning">
+                                        Vence hoy
+                                    </span>
+                                <?php else: ?>
+                                    <span class="status-badge status-success">
+                                        Vence en <?= $dias ?> días
+                                    </span>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+
+                <?php else: ?>
+
+                    <tr>
+                        <td colspan="4" class="empty-table">
+                            ✓ No hay solicitudes vencidas ni próximas a vencer.
+                        </td>
+                    </tr>
+
+                <?php endif; ?>
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </section>
+
+    <!-- Gráficos estadísticos -->
+    <section class="charts-grid" style="margin-top: 23px;">
+
+        <article class="chart-card">
             <h3>Solicitudes por estado</h3>
-            <canvas id="grafico-estado"></canvas>
+            <p>Distribución actual de todas las solicitudes.</p>
+            <div class="chart-body">
+                <canvas id="grafico-estado"></canvas>
+            </div>
         </article>
 
-        <article class="grafico">
+        <article class="chart-card">
             <h3>Solicitudes por comuna</h3>
-            <canvas id="grafico-comuna"></canvas>
+            <p>Comunas con más solicitudes registradas.</p>
+            <div class="chart-body">
+                <canvas id="grafico-comuna"></canvas>
+            </div>
         </article>
 
-        <article class="grafico ancho">
+        <article class="chart-card wide">
             <h3>Solicitudes de los últimos 7 días</h3>
-            <canvas id="grafico-dias"></canvas>
+            <p>Radicaciones diarias, incluido el día de hoy.</p>
+            <div class="chart-body">
+                <canvas id="grafico-dias"></canvas>
+            </div>
         </article>
+
     </section>
+
+    <footer class="dashboard-footer">
+        ENCUESTAS360 © <?= date('Y') ?> · Sistema de gestión de encuestas
+    </footer>
+
 </main>
 
 <script>
     window.DASHBOARD = <?= json_encode([
         'estados' => $porEstado,
         'comunas' => $porComuna,
-        'dias'    => $ultimosSieteDias   
+        'dias'    => $ultimosSieteDias
     ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 </script>
+
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="assets/js/dashboard.js"></script>
+
 </body>
 </html>

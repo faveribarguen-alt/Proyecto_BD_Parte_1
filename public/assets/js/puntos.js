@@ -14,15 +14,26 @@ document.addEventListener('DOMContentLoaded', function () {
 
     puntos.forEach(function (p) {
 
-        if (p.latitud === null || p.longitud === null ||
-            p.latitud === '' || p.longitud === '') {
+        if (
+            p.latitud === null || p.latitud === undefined ||
+            p.longitud === null || p.longitud === undefined ||
+            String(p.latitud).trim() === '' ||
+            String(p.longitud).trim() === ''
+        ) {
             return;
         }
 
-        const latitud = parseFloat(p.latitud);
-        const longitud = parseFloat(p.longitud);
+        const latitud = Number(p.latitud);
+        const longitud = Number(p.longitud);
 
-        if (!Number.isFinite(latitud) || !Number.isFinite(longitud)) {
+        // Validar que las coordenadas sean números y estén dentro
+        // de los rangos geográficos permitidos.
+        if (
+            !Number.isFinite(latitud) ||
+            !Number.isFinite(longitud) ||
+            latitud < -90 || latitud > 90 ||
+            longitud < -180 || longitud > 180
+        ) {
             return;
         }
 

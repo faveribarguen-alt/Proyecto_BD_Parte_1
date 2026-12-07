@@ -12,6 +12,7 @@ class DashboardController {
         $ultimosSieteDias = $modelo->ultimosSieteDias();
         $porEstado = $modelo->porEstado();
         $porComuna = $modelo->porComuna();
+        $alertas = $modelo->alertasPrioritarias();
 
         require __DIR__ . '/../views/dashboard/IndexDashboard.php';
     }

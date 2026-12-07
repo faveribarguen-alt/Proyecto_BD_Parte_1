@@ -1,23 +1,69 @@
 <?php
+// Menú lateral único de ENCUESTAS360.
+// Todos los perfiles usan la misma barra (la de ventanilla y enrutador);
+// lo único que cambia es el perfil, los enlaces y cuál queda marcado.
 
 iniciarSesionSegura();
 
 $rolMenu = (int) ($_SESSION['id_rol'] ?? 0);
-$accionActual = $_GET['action'] ?? '';
+$accionActual = $_GET['action'] ?? $_POST['action'] ?? '';
 
 $nombreUsuario = $_SESSION['nombre_completo'] ?? 'Usuario';
+$inicialUsuario = strtoupper(mb_substr($nombreUsuario, 0, 1));
 
-$inicialUsuario = strtoupper(
-    substr($nombreUsuario, 0, 1)
-);
+// Roles: 1 enrutador, 2 ventanilla, 3 encuestador, 4 calidad, 5 administrador
+// Cada enlace: [acción, icono, texto, acciones que lo dejan marcado]
+$puntosAtencion = ['puntos_atencion', '⌖', 'Puntos de atención', ['puntos_atencion']];
 
+$menus = [
+    1 => [
+        'perfil' => 'Personal de enrutamiento',
+        'enlaces' => [
+            ['enrutador_inicio', '⌂', 'Inicio', ['enrutador_inicio']],
+            ['bitacora', '▤', 'Bitácora de solicitudes', ['bitacora']],
+            ['georreferenciacion', '⌖', 'Georreferenciación', ['georreferenciacion']],
+            ['distribucion_visitas', '⇄', 'Distribución de visitas', ['distribucion_visitas', 'confirmar_distribucion']],
+            ['hojas_ruta', '◷', 'Hojas de ruta', ['hojas_ruta', 'generar_hoja', 'ver_hoja']],
+        ],
+    ],
+    2 => [
+        'perfil' => 'Personal de ventanilla',
+        'enlaces' => [
+            ['ventanilla_inicio', '⌂', 'Inicio', ['ventanilla_inicio']],
+            ['ventanilla_registrar', '＋', 'Registrar solicitud', ['ventanilla_registrar', 'guardar_solicitud']],
+            ['ventanilla_consultar', '▤', 'Consultar solicitudes', ['ventanilla_consultar']],
+            ['ventanilla_hojas', '◷', 'Consultar entregas', ['ventanilla_hojas', 'ver_hoja']],
+            $puntosAtencion,
+        ],
+    ],
+    3 => [
+        'perfil' => 'Encuestador',
+        'enlaces' => [
+            ['panel_encuestador', '◷', 'Mis hojas de ruta', ['panel_encuestador', 'hoja_encuestador', 'encuesta_nueva', 'encuesta_guardar']],
+            $puntosAtencion,
+        ],
+    ],
+    4 => [
+        'perfil' => 'Control de calidad',
+        'enlaces' => [
+            ['panel_calidad', '✓', 'Encuestas por revisar', ['panel_calidad', 'revisar_encuesta', 'revision_guardar']],
+            $puntosAtencion,
+        ],
+    ],
+    5 => [
+        'perfil' => 'Administrador',
+        'enlaces' => [
+            ['panel_admin', '▦', 'Dashboard', ['panel_admin', 'dashboard']],
+            ['informes', '▤', 'Informes PDF', ['informes', 'informe_resumen', 'informe_vencer']],
+            $puntosAtencion,
+        ],
+    ],
+];
+
+$menuRol = $menus[$rolMenu] ?? null;
 ?>
 
-<?php if ($rolMenu === 2): ?>
-
-    <!-- =====================================
-    MENÚ DE VENTANILLA
-    ====================================== -->
+<?php if ($menuRol !== null): ?>
 
     <aside class="sidebar no-imprimir">
 
@@ -37,11 +83,8 @@ $inicialUsuario = strtoupper(
             </div>
 
             <div>
-                <strong>
-                    <?= htmlspecialchars($nombreUsuario) ?>
-                </strong>
-
-                <span>Personal de ventanilla</span>
+                <strong><?= htmlspecialchars($nombreUsuario) ?></strong>
+                <span><?= htmlspecialchars($menuRol['perfil']) ?></span>
             </div>
 
         </div>
@@ -50,35 +93,13 @@ $inicialUsuario = strtoupper(
 
         <nav class="sidebar-nav">
 
-            <a href="index.php?action=ventanilla_inicio"
-            class="sidebar-link <?= $accionActual === 'ventanilla_inicio' ? 'active' : '' ?>">
-                <span>⌂</span>
-                Inicio
-            </a>
-
-            <a href="index.php?action=ventanilla_registrar"
-            class="sidebar-link <?= $accionActual === 'ventanilla_registrar' || $accionActual === 'guardar_solicitud' ? 'active' : '' ?>">
-                <span>＋</span>
-                Registrar solicitud
-            </a>
-
-            <a href="index.php?action=ventanilla_consultar"
-            class="sidebar-link <?= $accionActual === 'ventanilla_consultar' ? 'active' : '' ?>">
-                <span>▤</span>
-                Consultar solicitudes
-            </a>
-
-            <a href="index.php?action=ventanilla_hojas"
-            class="sidebar-link <?= $accionActual === 'ventanilla_hojas' || $accionActual === 'ver_hoja' ? 'active' : '' ?>">
-                <span>◷</span>
-                Consultar entregas
-            </a>
-
-            <a href="index.php?action=puntos_atencion"
-            class="sidebar-link <?= $accionActual === 'puntos_atencion' ? 'active' : '' ?>">
-                <span>⌖</span>
-                Puntos de atención
-            </a>
+            <?php foreach ($menuRol['enlaces'] as $enlace): ?>
+                <a href="index.php?action=<?= htmlspecialchars($enlace[0]) ?>"
+                   class="sidebar-link <?= in_array($accionActual, $enlace[3], true) ? 'active' : '' ?>">
+                    <span><?= $enlace[1] ?></span>
+                    <?= htmlspecialchars($enlace[2]) ?>
+                </a>
+            <?php endforeach; ?>
 
         </nav>
 
@@ -92,111 +113,5 @@ $inicialUsuario = strtoupper(
         </div>
 
     </aside>
-
-
-<?php elseif ($rolMenu === 1): ?>
-
-    <!-- =====================================
-        MENÚ DE ENRUTADOR
-    ====================================== -->
-
-    <aside class="sidebar no-imprimir">
-
-        <div class="sidebar-brand">
-            <div class="brand-icon">E</div>
-
-            <div>
-                <h2>ENCUESTAS360</h2>
-                <span>Gestión de encuestas</span>
-            </div>
-        </div>
-
-        <div class="sidebar-profile">
-
-            <div class="profile-avatar">
-                <?= htmlspecialchars($inicialUsuario) ?>
-            </div>
-
-            <div>
-                <strong>
-                    <?= htmlspecialchars($nombreUsuario) ?>
-                </strong>
-
-                <span>Personal de enrutamiento</span>
-            </div>
-
-        </div>
-
-        <span class="sidebar-section">MENÚ PRINCIPAL</span>
-
-        <nav class="sidebar-nav">
-
-            <a href="index.php?action=enrutador_inicio"
-            class="sidebar-link <?= $accionActual === 'enrutador_inicio' ? 'active' : '' ?>">
-                <span>⌂</span>
-                Inicio
-            </a>
-
-            <a href="index.php?action=bitacora"
-            class="sidebar-link <?= $accionActual === 'bitacora' ? 'active' : '' ?>">
-                <span>▤</span>
-                Bitácora de solicitudes
-            </a>
-
-            <a href="index.php?action=georreferenciacion"
-            class="sidebar-link <?= $accionActual === 'georreferenciacion' ? 'active' : '' ?>">
-                <span>⌖</span>
-                Georreferenciación
-            </a>
-
-            <a href="index.php?action=distribucion_visitas"
-            class="sidebar-link <?= $accionActual === 'distribucion_visitas' ? 'active' : '' ?>">
-                <span>⇄</span>
-                Distribución de visitas
-            </a>
-
-            <a href="index.php?action=hojas_ruta"
-            class="sidebar-link <?= in_array($accionActual, ['hojas_ruta', 'generar_hoja', 'ver_hoja'], true) ? 'active' : '' ?>">
-                <span>◷</span>
-                Hojas de ruta
-            </a>
-
-        </nav>
-
-        <div class="sidebar-bottom">
-
-            <a href="index.php?action=logout" class="sidebar-logout">
-                <span>↪</span>
-                Cerrar sesión
-            </a>
-
-        </div>
-
-    </aside>
-
-
-<?php elseif (in_array($rolMenu, [3, 4, 5], true)): ?>
-
-    <!-- =====================================
-    MENÚ DE LOS DEMÁS PERFILES
-    ====================================== -->
-
-    <link rel="stylesheet" href="assets/css/stylesMenu.css">
-
-    <nav class="menu no-imprimir">
-
-        <span class="menu-usuario">
-            <?= htmlspecialchars($nombreUsuario) ?>
-        </span>
-
-        <a href="index.php?action=puntos_atencion">
-            Puntos de atención
-        </a>
-
-        <a href="index.php?action=logout" class="menu-salir">
-            Cerrar sesión
-        </a>
-
-    </nav>
 
 <?php endif; ?>

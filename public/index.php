@@ -127,24 +127,23 @@ switch ($action) {
         break;
 
 
-    // RUTAS DE ADMINISTRADOR
+   // RUTAS DE ADMINISTRADOR
     case 'panel_admin':
-        requerirRol([5]);
-        echo "<h2>Panel del administrador (en construcción)</h2><a href='index.php?action=logout'>Cerrar sesión</a>";
-        break;
-    case 'informe_resumen':
-        $informeController->resumenPdf();
-        break;
-    case 'informes':
-        $informeController->mostrarInformes();
-        break;
-    case 'informe_vencer':
-        $informeController->porVencerPdf();
-        break;
     case 'dashboard':
         $dashboardController->mostrarDashboard();
         break;
 
+    case 'informe_resumen':
+        $informeController->resumenPdf();
+        break;
+
+    case 'informes':
+        $informeController->mostrarInformes();
+        break;
+
+    case 'informe_vencer':
+        $informeController->porVencerPdf();
+        break;
 
     default:
         $authController->mostrarLogin();

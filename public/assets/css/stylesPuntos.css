@@ -253,7 +253,17 @@
 
 @media (max-width: 1000px) {
     .puntos-stats {
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 550px) {
+    .puntos-stats {
+        grid-template-columns: 1fr;
+    }
+
+    .punto-stat-card {
+        padding: 17px;
     }
 }
 
@@ -274,7 +284,7 @@
     }
 
     #mapa {
-        height: 350px;
+        height: 300px;
     }
 
     .map-legend {

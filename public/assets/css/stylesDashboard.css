@@ -1,74 +1,49 @@
-body {
-    font-family: Arial, sans-serif;
-    margin: 20px;
-    background-color: #f4f7f6;
-}
+/* =========================================
+   DASHBOARD DEL ADMINISTRADOR
+   (usa stylesVentanilla.css + stylesPanel.css)
+========================================= */
 
-.contenedor {
-    max-width: 1100px;
-    margin: 0 auto;
-}
-
-h2 {
-    color: #333;
-    border-bottom: 2px solid #0056b3;
-    padding-bottom: 8px;
-}
-
-.tarjetas {
+.charts-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 15px;
-    margin-bottom: 25px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 17px;
 }
 
-.tarjeta-dato {
-    display: flex;
-    flex-direction: column;
-    background: white;
-    padding: 20px;
-    border-radius: 8px;
-    border-left: 5px solid #0056b3;
-    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+.chart-card {
+    padding: 23px;
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    box-shadow: 0 4px 15px rgba(56, 32, 82, .035);
 }
 
-.tarjeta-dato.alerta {
-    border-left-color: #dc3545;
-}
-
-.numero {
-    font-size: 36px;
-    font-weight: bold;
-    color: #333;
-}
-
-.etiqueta {
-    color: #6c757d;
-    margin-top: 5px;
-}
-
-.graficos {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
-    gap: 20px;
-}
-
-.grafico {
-    background: white;
-    padding: 20px;
-    border-radius: 8px;
-    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-}
-
-.grafico.ancho {
+.chart-card.wide {
     grid-column: 1 / -1;
 }
 
-.grafico h3 {
-    margin-top: 0;
-    color: #333;
+.chart-card h3 {
+    margin: 0 0 4px;
+    color: var(--charcoal);
+    font-size: 15px;
 }
 
-.grafico canvas {
-    max-height: 320px;
+.chart-card > p {
+    margin: 0 0 18px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.chart-body {
+    position: relative;
+    height: 280px;
+}
+
+.chart-card.wide .chart-body {
+    height: 260px;
+}
+
+@media (max-width: 1000px) {
+    .charts-grid {
+        grid-template-columns: 1fr;
+    }
 }

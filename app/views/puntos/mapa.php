@@ -31,7 +31,7 @@ $totalSecundarios = $totalPuntos - $totalPrincipales;
 
 <body class="pagina-puntos">
 
-<?php require __DIR__ . '/../layouts/menu.php'; ?>
+<?php require __DIR__ . '/../layouts/' . $menuActual; ?>
 
 <main class="ventanilla-main puntos-main">
 
@@ -189,7 +189,7 @@ $totalSecundarios = $totalPuntos - $totalPrincipales;
 
 <script>
     window.PUNTOS = <?= json_encode(
-        $puntos,
+        $puntos ?? [],
         JSON_UNESCAPED_UNICODE |
         JSON_HEX_TAG |
         JSON_HEX_AMP |
