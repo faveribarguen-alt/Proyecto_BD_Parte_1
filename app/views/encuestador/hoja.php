@@ -10,6 +10,22 @@ foreach (($visitas ?? []) as $v) {
 
 $pendientes = $totalVisitas - $registradas;
 
+// Puntos para el mapa de la ruta (solo las visitas con ubicación)
+$puntosRuta = [];
+foreach (($visitas ?? []) as $i => $v) {
+    if ($v['latitud'] !== null && $v['longitud'] !== null) {
+        $puntosRuta[] = [
+            'n'         => $i + 1,
+            'radicado'  => $v['radicado'],
+            'nombre'    => $v['nombres'] . ' ' . $v['apellidos'],
+            'direccion' => $v['direccion'],
+            'lat'       => (float) $v['latitud'],
+            'lng'       => (float) $v['longitud'],
+            'hecha'     => !empty($v['id_encuesta'])
+        ];
+    }
+}
+
 $formatoFecha = function ($valor) {
     return !empty($valor) ? date('d/m/Y', strtotime($valor)) : 'Sin fecha';
 };
@@ -24,6 +40,7 @@ $formatoFecha = function ($valor) {
     <link rel="stylesheet" href="assets/css/stylesVentanilla.css">
     <link rel="stylesheet" href="assets/css/stylesPanel.css">
     <link rel="stylesheet" href="assets/css/stylesEncuestador.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 </head>
 <body>
 
@@ -100,6 +117,23 @@ $formatoFecha = function ($valor) {
 
     </section>
 
+    <?php if (!empty($puntosRuta)): ?>
+    <section class="table-section" style="margin-bottom: 23px;">
+
+        <div class="section-heading">
+            <div>
+                <h2>Mapa de la ruta</h2>
+                <p>Cada número corresponde a la visita de la tabla. En verde, las ya registradas.</p>
+            </div>
+
+            <span class="section-pill"><?= count($puntosRuta) ?> de <?= $totalVisitas ?> ubicadas</span>
+        </div>
+
+        <div id="mapa-ruta" class="map-box"></div>
+
+    </section>
+    <?php endif; ?>
+
     <section class="table-section">
 
         <div class="section-heading">
@@ -147,6 +181,14 @@ $formatoFecha = function ($valor) {
                             <td>
                                 <?= htmlspecialchars($v['barrio']) ?>
                                 <small><?= htmlspecialchars($v['comuna']) ?></small>
+                                <?php if ($v['latitud'] !== null): ?>
+                                    <small>
+                                        <a class="page-back" style="margin:0" target="_blank" rel="noopener"
+                                           href="https://www.google.com/maps/dir/?api=1&destination=<?= urlencode($v['latitud'] . ',' . $v['longitud']) ?>">
+                                            Cómo llegar ↗
+                                        </a>
+                                    </small>
+                                <?php endif; ?>
                             </td>
 
                             <td><?= $formatoFecha($v['fecha_limite']) ?></td>
@@ -189,6 +231,14 @@ $formatoFecha = function ($valor) {
     </footer>
 
 </main>
+
+<?php if (!empty($puntosRuta)): ?>
+<script>
+    window.RUTA = <?= json_encode($puntosRuta, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+</script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="assets/js/hoja-mapa.js"></script>
+<?php endif; ?>
 
 </body>
 </html>

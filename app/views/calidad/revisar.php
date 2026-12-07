@@ -164,7 +164,7 @@ $formatoFecha = function ($valor) {
 
             <div>
                 <h3>Alertas automáticas</h3>
-                <ul style="margin: 6px 0 0; padding-left: 18px; color: #8E5560; font-size: 11px; line-height: 1.7;">
+                <ul class="alert-list">
                     <?php foreach ($alertas as $a): ?>
                         <li><?= htmlspecialchars($a) ?></li>
                     <?php endforeach; ?>

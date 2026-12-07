@@ -101,6 +101,65 @@ $visitasPendientes = $totalVisitas - $totalRealizadas;
         </div>
     </section>
 
+    <?php if (!empty($pendientes)): ?>
+    <section class="table-section" style="margin-bottom: 23px;">
+
+        <div class="section-heading">
+            <div>
+                <h2>Próximas visitas</h2>
+                <p>Las que vencen primero, de tus hojas que ya están en campo.</p>
+            </div>
+
+            <span class="section-pill"><?= $visitasPendientes ?> por hacer</span>
+        </div>
+
+        <div class="table-responsive">
+
+            <table class="requests-table">
+
+                <thead>
+                    <tr>
+                        <th>Radicado</th>
+                        <th>Ciudadano</th>
+                        <th>Dirección</th>
+                        <th>Plazo</th>
+                        <th>Acción</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    <?php foreach ($pendientes as $v): ?>
+                        <?php $dias = (int) $v['dias_restantes']; ?>
+                        <tr>
+                            <td><strong><?= htmlspecialchars($v['radicado']) ?></strong></td>
+                            <td><?= htmlspecialchars($v['nombres'] . ' ' . $v['apellidos']) ?></td>
+                            <td>
+                                <?= htmlspecialchars($v['direccion']) ?>
+                                <small><?= htmlspecialchars($v['barrio']) ?></small>
+                            </td>
+                            <td>
+                                <?php if ($dias < 0): ?>
+                                    <span class="status-badge status-danger">Vencida hace <?= abs($dias) ?> d</span>
+                                <?php elseif ($dias <= 3): ?>
+                                    <span class="status-badge status-warning"><?= $dias === 0 ? 'Vence hoy' : 'Vence en ' . $dias . ' d' ?></span>
+                                <?php else: ?>
+                                    <span class="status-badge status-neutral"><?= $dias ?> d</span>
+                                <?php endif; ?>
+                            </td>
+                            <td>
+                                <a class="btn-table" href="index.php?action=encuesta_nueva&id=<?= (int) $v['id_solicitud'] ?>">Registrar</a>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </section>
+    <?php endif; ?>
+
     <section class="table-section">
 
         <div class="section-heading">

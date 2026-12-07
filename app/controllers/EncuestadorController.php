@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../models/EncuestaModel.php';
+require_once __DIR__ . '/../models/RevisionModel.php';
 require_once __DIR__ . '/../config/AuthHelper.php';
 
 class EncuestadorController {
@@ -10,6 +11,7 @@ class EncuestadorController {
 
         $modelo = new EncuestaModel();
         $hojas = $modelo->hojasDelEncuestador((int) $_SESSION['id_usuario']);
+        $pendientes = $modelo->visitasPendientes((int) $_SESSION['id_usuario']);
 
         require_once __DIR__ . '/../views/encuestador/panel.php';
     }
@@ -183,6 +185,46 @@ class EncuestadorController {
         unset($m);
 
         return $errores;
+    }
+
+    // Historial de las encuestas del encuestador y cómo las calificó calidad
+    public function misEncuestas() {
+        requerirRol([3]);
+
+        $idEncuestador = (int) $_SESSION['id_usuario'];
+        $estado = $_GET['estado'] ?? '';
+        $texto = mb_substr(trim($_GET['q'] ?? ''), 0, 60);
+
+        $modelo = new EncuestaModel();
+        $resumen = $modelo->resumenEncuestas($idEncuestador);
+        $encuestas = $modelo->misEncuestas($idEncuestador, $estado, $texto);
+
+        // Porcentaje de aprobación sobre las que ya fueron calificadas
+        $calificadas = (int) $resumen['aptas'] + (int) $resumen['no_aptas'] + (int) $resumen['devueltas'];
+        $tasa = $calificadas > 0 ? round((int) $resumen['aptas'] * 100 / $calificadas) : null;
+
+        require_once __DIR__ . '/../views/encuestador/mis_encuestas.php';
+    }
+
+    // Detalle de una encuesta propia, con lo que respondió calidad
+    public function verEncuesta() {
+        requerirRol([3]);
+
+        $id = filter_var($_GET['id'] ?? '', FILTER_VALIDATE_INT);
+        $modelo = new EncuestaModel();
+        $encuesta = $id ? $modelo->obtenerEncuestaPropia($id, (int) $_SESSION['id_usuario']) : false;
+
+        if (!$encuesta) {
+            guardarMensaje('error', 'Esa encuesta no existe o no es tuya.');
+            header("Location: index.php?action=encuestador_encuestas");
+            exit();
+        }
+
+        $calidad = new RevisionModel();
+        $menores = $calidad->menoresDeEncuesta($id);
+        $historial = $calidad->historialDeEncuesta($id);
+
+        require_once __DIR__ . '/../views/encuestador/encuesta_ver.php';
     }
 }
 ?>

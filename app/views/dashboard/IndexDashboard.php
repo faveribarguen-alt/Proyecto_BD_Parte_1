@@ -201,6 +201,118 @@
 
     </section>
 
+    <!-- Rendimiento y actividad -->
+    <div class="split-grid" style="margin-top: 23px;">
+
+        <section class="table-section">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Rendimiento de encuestadores</h2>
+                    <p>Encuestas hechas y cómo las calificó calidad.</p>
+                </div>
+
+                <a class="btn-mini" href="index.php?action=admin_usuarios&rol=3">Ver equipo</a>
+            </div>
+
+            <div class="table-responsive">
+
+                <table class="requests-table">
+
+                    <thead>
+                        <tr>
+                            <th>Encuestador</th>
+                            <th>Hojas</th>
+                            <th>Encuestas</th>
+                            <th>Resultado</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                    <?php if (!empty($rendimiento)): ?>
+
+                        <?php foreach ($rendimiento as $r): ?>
+                            <?php
+                                $hechas = (int) $r['encuestas'];
+                                $ok = (int) $r['aptas'];
+                                $mal = (int) $r['rechazadas'];
+                                $enRevision = max(0, $hechas - $ok - $mal);
+                                $pct = fn($n) => $hechas > 0 ? round($n * 100 / $hechas, 1) : 0;
+                            ?>
+                            <tr>
+                                <td>
+                                    <div class="person-cell">
+                                        <div class="avatar-sm"><?= htmlspecialchars(strtoupper(mb_substr($r['nombres'], 0, 1))) ?></div>
+                                        <strong><?= htmlspecialchars($r['nombres'] . ' ' . $r['apellidos']) ?></strong>
+                                    </div>
+                                </td>
+                                <td><?= (int) $r['hojas'] ?></td>
+                                <td><?= $hechas ?></td>
+                                <td style="min-width:160px;">
+                                    <div class="stack-bar" title="Aptas: <?= $ok ?> · Rechazadas: <?= $mal ?> · En revisión: <?= $enRevision ?>">
+                                        <span class="seg-ok" style="width: <?= $pct($ok) ?>%"></span>
+                                        <span class="seg-bad" style="width: <?= $pct($mal) ?>%"></span>
+                                    </div>
+                                    <span class="rate-label">
+                                        <?= $ok ?> aptas · <?= $mal ?> no aptas/devueltas · <?= $enRevision ?> en revisión
+                                    </span>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+
+                    <?php else: ?>
+
+                        <tr>
+                            <td colspan="4" class="empty-table">Todavía no hay actividad de encuestadores.</td>
+                        </tr>
+
+                    <?php endif; ?>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+        <section class="table-section">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Actividad reciente</h2>
+                    <p>Últimos cambios de estado.</p>
+                </div>
+            </div>
+
+            <?php if (!empty($actividad)): ?>
+                <ul class="timeline">
+                    <?php foreach ($actividad as $a): ?>
+                        <li>
+                            <strong>
+                                <a href="index.php?action=admin_solicitud_ver&id=<?= (int) $a['id_solicitud'] ?>"
+                                   style="color:inherit;text-decoration:none;">
+                                    <?= htmlspecialchars($a['radicado']) ?>
+                                </a>
+                                → <?= etiquetaEstado($a['estado']) ?>
+                            </strong>
+                            <small>
+                                <?= formatoFechaHora($a['cambiado_en']) ?> ·
+                                <?= htmlspecialchars($a['nombres'] . ' ' . $a['apellidos']) ?>
+                                (<?= htmlspecialchars($a['rol']) ?>)
+                            </small>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php else: ?>
+                <div class="empty-state"><span>◷</span>Aún no hay movimientos.</div>
+            <?php endif; ?>
+
+        </section>
+
+    </div>
+
     <!-- Gráficos estadísticos -->
     <section class="charts-grid" style="margin-top: 23px;">
 

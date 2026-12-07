@@ -100,5 +100,35 @@ class DashboardModel {
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
+
+    // Últimos movimientos del sistema (cambios de estado de solicitudes)
+    public function actividadReciente($limite = 8) {
+        $query = "SELECT h.estado, h.cambiado_en, s.id_solicitud, s.radicado,
+                         u.nombres, u.apellidos, r.nombre AS rol
+                  FROM historial_estados h
+                  INNER JOIN solicitudes s ON s.id_solicitud = h.id_solicitud
+                  INNER JOIN usuarios u ON u.id_usuario = h.id_usuario
+                  INNER JOIN roles r ON r.id_rol = u.id_rol
+                  ORDER BY h.cambiado_en DESC, h.id_historial DESC
+                  LIMIT " . (int) $limite;
+        return $this->conn->query($query)->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    // Cómo va cada encuestador: hojas, encuestas hechas y qué resultado tuvieron
+    public function rendimientoEncuestadores($limite = 8) {
+        $query = "SELECT u.id_usuario, u.nombres, u.apellidos,
+                    (SELECT COUNT(*) FROM cargas c WHERE c.id_encuestador = u.id_usuario) AS hojas,
+                    (SELECT COUNT(*) FROM encuestas e WHERE e.id_encuestador = u.id_usuario) AS encuestas,
+                    (SELECT COUNT(*) FROM encuestas e INNER JOIN solicitudes s ON s.id_solicitud = e.id_solicitud
+                      WHERE e.id_encuestador = u.id_usuario AND s.estado = 'apto') AS aptas,
+                    (SELECT COUNT(*) FROM encuestas e INNER JOIN solicitudes s ON s.id_solicitud = e.id_solicitud
+                      WHERE e.id_encuestador = u.id_usuario AND s.estado IN ('no_apto','devuelta')) AS rechazadas
+                  FROM usuarios u
+                  WHERE u.id_rol = 3 AND u.estado = 'activo'
+                  HAVING hojas > 0 OR encuestas > 0
+                  ORDER BY encuestas DESC, hojas DESC
+                  LIMIT " . (int) $limite;
+        return $this->conn->query($query)->fetchAll(PDO::FETCH_ASSOC);
+    }
 }
 ?>

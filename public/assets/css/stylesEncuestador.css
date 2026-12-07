@@ -46,33 +46,6 @@
     box-shadow: 0 0 0 3px rgba(116, 56, 200, .10);
 }
 
-.btn-secundario,
-.btn-quitar {
-    padding: 10px 15px;
-    border: 1px solid var(--lavender);
-    border-radius: 9px;
-    background: var(--white);
-    color: var(--purple);
-    font-family: inherit;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: .2s ease;
-}
-
-.btn-secundario:hover {
-    background: var(--lavender-light);
-}
-
-.btn-quitar {
-    border-color: #F6CBD3;
-    color: var(--red);
-}
-
-.btn-quitar:hover {
-    background: var(--red-soft);
-}
-
 #btn-agregar-menor {
     margin: 4px 0 24px;
 }

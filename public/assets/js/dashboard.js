@@ -11,10 +11,21 @@ document.addEventListener('DOMContentLoaded', function () {
     // Configuración general de los gráficos
     Chart.defaults.font.family = '"Segoe UI", Arial, sans-serif';
     Chart.defaults.font.size = 12;
-    Chart.defaults.color = '#91879E';
+
+    // Colores que cambian con el tema claro / oscuro
+    function coloresTema() {
+        const oscuro = document.documentElement.getAttribute('data-theme') === 'dark';
+        return {
+            texto: oscuro ? '#A99BC7' : '#91879E',
+            rejilla: oscuro ? '#33294B' : '#EAE1F5',
+            borde: oscuro ? '#1B1527' : '#FFFFFF'
+        };
+    }
+    const tema = coloresTema();
+    Chart.defaults.color = tema.texto;
 
     // 1. SOLICITUDES POR ESTADO
-    new Chart(document.getElementById('grafico-estado'), {
+    const graficoEstado = new Chart(document.getElementById('grafico-estado'), {
         type: 'doughnut',
 
         data: {
@@ -33,7 +44,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     '#A7A0B5'
                 ],
                 borderWidth: 3,
-                borderColor: '#FFFFFF',
+                borderColor: tema.borde,
                 hoverOffset: 8
             }]
         },
@@ -56,7 +67,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     // 2. SOLICITUDES POR COMUNA
-    new Chart(document.getElementById('grafico-comuna'), {
+    const graficoComuna = new Chart(document.getElementById('grafico-comuna'), {
         type: 'bar',
 
         data: {
@@ -89,7 +100,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         precision: 0
                     },
                     grid: {
-                        color: '#EAE1F5'
+                        color: tema.rejilla
                     }
                 },
 
@@ -138,7 +149,7 @@ document.addEventListener('DOMContentLoaded', function () {
         cantidadesDias.push(solicitudesPorDia[fechaSQL] || 0);
     }
 
-    new Chart(document.getElementById('grafico-dias'), {
+    const graficoDias = new Chart(document.getElementById('grafico-dias'), {
         type: 'line',
 
         data: {
@@ -154,7 +165,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 pointRadius: 5,
                 pointHoverRadius: 7,
                 pointBackgroundColor: morado,
-                pointBorderColor: '#FFFFFF',
+                pointBorderColor: tema.borde,
                 pointBorderWidth: 2
             }]
         },
@@ -176,7 +187,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         precision: 0
                     },
                     grid: {
-                        color: '#EAE1F5'
+                        color: tema.rejilla
                     }
                 },
 
@@ -189,4 +200,27 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
+
+    // Al cambiar el tema se repintan los gráficos con los colores nuevos
+    document.addEventListener('e360:tema', function () {
+        const c = coloresTema();
+        Chart.defaults.color = c.texto;
+
+        [graficoEstado, graficoComuna, graficoDias].forEach(function (g) {
+            g.options.color = c.texto;
+            if (g.options.scales) {
+                g.options.scales.y.grid.color = c.rejilla;
+                g.options.scales.y.ticks.color = c.texto;
+                g.options.scales.x.ticks.color = c.texto;
+            }
+            if (g.options.plugins.legend.labels) {
+                g.options.plugins.legend.labels.color = c.texto;
+            }
+            g.data.datasets.forEach(function (d) {
+                if (d.borderColor === '#FFFFFF' || d.borderColor === '#1B1527') { d.borderColor = c.borde; }
+                if (d.pointBorderColor) { d.pointBorderColor = c.borde; }
+            });
+            g.update();
+        });
+    });
 });

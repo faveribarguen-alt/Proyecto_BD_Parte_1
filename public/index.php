@@ -14,6 +14,9 @@ require_once __DIR__ . '/../app/controllers/InformeController.php';
 require_once __DIR__ . '/../app/controllers/DashboardController.php';
 require_once __DIR__ . '/../app/controllers/EncuestadorController.php';
 require_once __DIR__ . '/../app/controllers/CalidadController.php';
+require_once __DIR__ . '/../app/controllers/PerfilController.php';
+require_once __DIR__ . '/../app/controllers/AdminUsuariosController.php';
+require_once __DIR__ . '/../app/controllers/AdminSolicitudesController.php';
 
 $action = $_GET['action'] ?? $_POST['action'] ?? 'login';
 
@@ -26,6 +29,9 @@ $informeController = new InformeController();
 $dashboardController = new DashboardController();
 $encuestadorController = new EncuestadorController();
 $calidadController = new CalidadController();
+$perfilController = new PerfilController();
+$adminUsuariosController = new AdminUsuariosController();
+$adminSolicitudesController = new AdminSolicitudesController();
 
 switch ($action) {
     case 'login':
@@ -113,6 +119,12 @@ switch ($action) {
     case 'encuesta_guardar':
         $encuestadorController->guardarEncuesta();
         break;
+    case 'encuestador_encuestas':
+        $encuestadorController->misEncuestas();
+        break;
+    case 'encuesta_ver':
+        $encuestadorController->verEncuesta();
+        break;
 
 
     // RUTAS DE CALIDAD
@@ -124,6 +136,15 @@ switch ($action) {
         break;
     case 'revision_guardar':
         $calidadController->guardarRevision();
+        break;
+    case 'calidad_historial':
+        $calidadController->historial();
+        break;
+    case 'calidad_detalle':
+        $calidadController->detalle();
+        break;
+    case 'calidad_indicadores':
+        $calidadController->indicadores();
         break;
 
 
@@ -143,6 +164,46 @@ switch ($action) {
 
     case 'informe_vencer':
         $informeController->porVencerPdf();
+        break;
+
+    case 'admin_solicitudes':
+        $adminSolicitudesController->listar();
+        break;
+    case 'admin_solicitud_ver':
+        $adminSolicitudesController->ver();
+        break;
+    case 'admin_solicitudes_csv':
+        $adminSolicitudesController->exportarCsv();
+        break;
+
+    case 'admin_usuarios':
+        $adminUsuariosController->listar();
+        break;
+    case 'admin_usuario_nuevo':
+        $adminUsuariosController->nuevo();
+        break;
+    case 'admin_usuario_crear':
+        $adminUsuariosController->crear();
+        break;
+    case 'admin_usuario_editar':
+        $adminUsuariosController->editar();
+        break;
+    case 'admin_usuario_actualizar':
+        $adminUsuariosController->actualizar();
+        break;
+    case 'admin_usuario_estado':
+        $adminUsuariosController->cambiarEstado();
+        break;
+    case 'admin_usuario_reset':
+        $adminUsuariosController->restablecer();
+        break;
+
+    // RUTAS DE CUENTA (cualquier perfil)
+    case 'mi_perfil':
+        $perfilController->mostrar();
+        break;
+    case 'perfil_guardar':
+        $perfilController->guardarPassword();
         break;
 
     default:

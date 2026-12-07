@@ -45,12 +45,13 @@ class EncuestaModel {
         $query = "SELECT s.id_solicitud, s.radicado, s.estado, s.fecha_limite,
                          so.nombres, so.apellidos, so.telefono, so.direccion,
                          b.nombre AS barrio, cm.nombre AS comuna,
-                         e.id_encuesta
+                         e.id_encuesta, g.latitud, g.longitud
                   FROM solicitudes s
                   INNER JOIN solicitantes so ON so.id_solicitante = s.id_solicitante
                   INNER JOIN barrios b ON b.id_barrio = so.id_barrio
                   INNER JOIN comunas cm ON cm.id_comuna = b.id_comuna
                   LEFT JOIN encuestas e ON e.id_solicitud = s.id_solicitud
+                  LEFT JOIN georreferenciacion g ON g.id_solicitud = s.id_solicitud
                   WHERE s.id_carga = :carga
                   ORDER BY cm.id_comuna, b.nombre, so.direccion";
         $stmt = $this->conn->prepare($query);
@@ -166,6 +167,99 @@ class EncuestaModel {
             error_log($e->getMessage());
             return ['ok' => false, 'error' => 'No se pudo guardar la encuesta. Intenta de nuevo.'];
         }
+    }
+
+    // ---------- Mis encuestas (historial del encuestador) ----------
+
+    // Cuántas encuestas lleva y cómo les fue
+    public function resumenEncuestas($idEncuestador) {
+        $stmt = $this->conn->prepare(
+            "SELECT COUNT(*) AS total,
+                    COALESCE(SUM(s.estado = 'visitada'), 0) AS en_revision,
+                    COALESCE(SUM(s.estado = 'apto'), 0) AS aptas,
+                    COALESCE(SUM(s.estado = 'no_apto'), 0) AS no_aptas,
+                    COALESCE(SUM(s.estado = 'devuelta'), 0) AS devueltas
+             FROM encuestas e
+             INNER JOIN solicitudes s ON s.id_solicitud = e.id_solicitud
+             WHERE e.id_encuestador = :id"
+        );
+        $stmt->bindValue(':id', $idEncuestador, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+
+    // Encuestas del encuestador con su estado y la última observación de calidad
+    public function misEncuestas($idEncuestador, $estado, $texto) {
+        $donde = "WHERE e.id_encuestador = :id";
+        if (in_array($estado, ['visitada', 'apto', 'no_apto', 'devuelta'], true)) {
+            $donde .= " AND s.estado = :estado";
+        }
+        if ($texto !== '') {
+            $donde .= " AND (s.radicado LIKE :q1 OR so.nombres LIKE :q2 OR so.apellidos LIKE :q3
+                             OR CONCAT(so.nombres, ' ', so.apellidos) LIKE :q4)";
+        }
+
+        $sql = "SELECT e.id_encuesta, e.fecha_visita, s.radicado, s.estado,
+                       so.nombres, so.apellidos, so.direccion,
+                       b.nombre AS barrio, cm.nombre AS comuna,
+                       (SELECT COUNT(*) FROM menores m WHERE m.id_encuesta = e.id_encuesta) AS menores,
+                       (SELECT r.observaciones FROM revisiones r WHERE r.id_encuesta = e.id_encuesta
+                         ORDER BY r.revisada_en DESC, r.id_revision DESC LIMIT 1) AS observacion_calidad
+                FROM encuestas e
+                INNER JOIN solicitudes s ON s.id_solicitud = e.id_solicitud
+                INNER JOIN solicitantes so ON so.id_solicitante = s.id_solicitante
+                INNER JOIN barrios b ON b.id_barrio = so.id_barrio
+                INNER JOIN comunas cm ON cm.id_comuna = b.id_comuna
+                $donde
+                ORDER BY e.fecha_visita DESC, e.id_encuesta DESC
+                LIMIT 200";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->bindValue(':id', $idEncuestador, PDO::PARAM_INT);
+        if (strpos($donde, ':estado') !== false) { $stmt->bindValue(':estado', $estado); }
+        if ($texto !== '') {
+            foreach (['q1', 'q2', 'q3', 'q4'] as $k) { $stmt->bindValue(':' . $k, '%' . $texto . '%'); }
+        }
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    // Una encuesta, solo si la hizo este encuestador
+    public function obtenerEncuestaPropia($idEncuesta, $idEncuestador) {
+        $stmt = $this->conn->prepare(
+            "SELECT e.id_encuesta, e.fecha_visita, e.observaciones,
+                    s.id_solicitud, s.id_carga, s.radicado, s.estado, s.fecha_limite,
+                    so.nombres, so.apellidos, so.telefono, so.direccion,
+                    b.nombre AS barrio, cm.nombre AS comuna
+             FROM encuestas e
+             INNER JOIN solicitudes s ON s.id_solicitud = e.id_solicitud
+             INNER JOIN solicitantes so ON so.id_solicitante = s.id_solicitante
+             INNER JOIN barrios b ON b.id_barrio = so.id_barrio
+             INNER JOIN comunas cm ON cm.id_comuna = b.id_comuna
+             WHERE e.id_encuesta = :enc AND e.id_encuestador = :usr"
+        );
+        $stmt->bindValue(':enc', $idEncuesta, PDO::PARAM_INT);
+        $stmt->bindValue(':usr', $idEncuestador, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+
+    // Visitas por hacer en hojas que ya están en campo, las que vencen primero arriba
+    public function visitasPendientes($idEncuestador, $limite = 5) {
+        $stmt = $this->conn->prepare(
+            "SELECT s.id_solicitud, s.radicado, s.fecha_limite, c.id_carga,
+                    DATEDIFF(s.fecha_limite, CURDATE()) AS dias_restantes,
+                    so.nombres, so.apellidos, so.direccion, b.nombre AS barrio
+             FROM solicitudes s
+             INNER JOIN cargas c ON c.id_carga = s.id_carga
+             INNER JOIN solicitantes so ON so.id_solicitante = s.id_solicitante
+             INNER JOIN barrios b ON b.id_barrio = so.id_barrio
+             WHERE c.id_encuestador = :id AND c.estado = 'en_campo' AND s.estado = 'asignada'
+             ORDER BY s.fecha_limite ASC, s.id_solicitud ASC
+             LIMIT " . (int) $limite
+        );
+        $stmt->bindValue(':id', $idEncuestador, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 }
 ?>

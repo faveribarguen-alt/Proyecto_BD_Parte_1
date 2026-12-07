@@ -10,6 +10,15 @@ foreach (($pendientes ?? []) as $p) {
     }
 }
 
+$proximas = 0;
+foreach (($pendientes ?? []) as $p) {
+    $d = (int) $hoy->diff(new DateTime($p['fecha_limite']))->format('%r%a');
+    if ($d >= 0 && $d <= 3) {
+        $proximas++;
+    }
+}
+$aldia = $totalPendientes - $vencidas - $proximas;
+
 $aptas = 0;
 $noAptas = 0;
 $devueltas = 0;
@@ -128,6 +137,20 @@ $formatoFecha = function ($valor) {
             <span class="section-pill"><?= $totalPendientes ?> encuesta(s)</span>
         </div>
 
+        <?php if ($totalPendientes > 0): ?>
+            <div class="chips" id="chips-pendientes">
+                <button type="button" class="chip activo" data-filtro="todas">Todas <small><?= $totalPendientes ?></small></button>
+                <button type="button" class="chip" data-filtro="vencidas">Vencidas <small><?= $vencidas ?></small></button>
+                <button type="button" class="chip" data-filtro="proximas">Vencen en 3 días <small><?= $proximas ?></small></button>
+                <button type="button" class="chip" data-filtro="aldia">Con plazo <small><?= $aldia ?></small></button>
+            </div>
+
+            <div class="form-group" style="max-width:380px;">
+                <label for="buscar-pendientes">Buscar en la lista</label>
+                <input type="search" id="buscar-pendientes" placeholder="Radicado, ciudadano o encuestador">
+            </div>
+        <?php endif; ?>
+
         <div class="table-responsive">
 
             <table class="requests-table">
@@ -153,7 +176,9 @@ $formatoFecha = function ($valor) {
                             $limite = new DateTime($p['fecha_limite']);
                             $dias = (int) $hoy->diff($limite)->format('%r%a');
                         ?>
-                        <tr>
+                        <?php $grupo = $dias < 0 ? 'vencidas' : ($dias <= 3 ? 'proximas' : 'aldia'); ?>
+                        <tr data-fila="pendiente" data-grupo="<?= $grupo ?>"
+                            data-texto="<?= htmlspecialchars(mb_strtolower($p['radicado'] . ' ' . $p['nombres'] . ' ' . $p['apellidos'] . ' ' . $p['enc_nombres'] . ' ' . $p['enc_apellidos'])) ?>">
                             <td><strong><?= htmlspecialchars($p['radicado']) ?></strong></td>
 
                             <td><?= htmlspecialchars($p['nombres'] . ' ' . $p['apellidos']) ?></td>
@@ -207,6 +232,8 @@ $formatoFecha = function ($valor) {
 
         </div>
 
+        <p class="empty-state" id="sin-coincidencias" hidden>Ninguna encuesta coincide con ese filtro.</p>
+
     </section>
 
     <!-- ÚLTIMAS REVISIONES -->
@@ -217,6 +244,8 @@ $formatoFecha = function ($valor) {
                 <h2>Últimas revisiones</h2>
                 <p>Resultados registrados recientemente.</p>
             </div>
+
+            <a class="btn-mini" href="index.php?action=calidad_historial">Ver historial completo</a>
         </div>
 
         <div class="table-responsive">
@@ -260,7 +289,11 @@ $formatoFecha = function ($valor) {
 
                             <td><?= htmlspecialchars($r['rev_nombres'] . ' ' . $r['rev_apellidos']) ?></td>
 
-                            <td><?= $formatoFecha($r['revisada_en']) ?></td>
+                            <td>
+                                <?= $formatoFecha($r['revisada_en']) ?>
+                                <a class="btn-mini"
+                                   href="index.php?action=calidad_detalle&id=<?= (int) $r['id_encuesta'] ?>">Ver</a>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
 
@@ -287,6 +320,8 @@ $formatoFecha = function ($valor) {
     </footer>
 
 </main>
+
+<script src="assets/js/calidad.js"></script>
 
 </body>
 </html>

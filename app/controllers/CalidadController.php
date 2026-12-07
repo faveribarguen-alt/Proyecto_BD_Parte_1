@@ -102,11 +102,21 @@ class CalidadController {
             exit();
         }
 
-        $menores = $modelo->menoresDeEncuesta($idEncuesta);
+        [$menores, $alertas] = $this->calcularEdades($encuesta, $modelo->menoresDeEncuesta($idEncuesta));
+
+        return [
+            'encuesta'  => $encuesta,
+            'menores'   => $menores,
+            'alertas'   => $alertas,
+            'historial' => $modelo->historialDeEncuesta($idEncuesta)
+        ];
+    }
+
+    // Revisión automática: la edad debe corresponder a la fecha de nacimiento el día de la visita
+    private function calcularEdades(array $encuesta, array $menores) {
         $alertas = [];
         $fechaVisita = new DateTime($encuesta['fecha_visita']);
 
-        // Revisión automática: la edad debe corresponder a la fecha de nacimiento el día de la visita
         foreach ($menores as $i => $m) {
             $nacimiento = new DateTime($m['fecha_nacimiento']);
             if ($nacimiento > $fechaVisita) {
@@ -126,12 +136,74 @@ class CalidadController {
             $alertas[] = 'La encuesta no tiene menores registrados.';
         }
 
-        return [
-            'encuesta'  => $encuesta,
-            'menores'   => $menores,
-            'alertas'   => $alertas,
-            'historial' => $modelo->historialDeEncuesta($idEncuesta)
+        return [$menores, $alertas];
+    }
+
+    // Historial completo de revisiones, con filtros y páginas
+    public function historial() {
+        requerirRol([4]);
+
+        $fecha = function ($v) {
+            $d = DateTime::createFromFormat('!Y-m-d', (string) $v);
+            return ($d && $d->format('Y-m-d') === $v) ? $v : '';
+        };
+        $filtros = [
+            'q'           => mb_substr(trim($_GET['q'] ?? ''), 0, 60),
+            'resultado'   => $_GET['resultado'] ?? '',
+            'encuestador' => (int) ($_GET['encuestador'] ?? 0),
+            'desde'       => $fecha($_GET['desde'] ?? ''),
+            'hasta'       => $fecha($_GET['hasta'] ?? '')
         ];
+
+        $modelo = new RevisionModel();
+        $porPagina = 15;
+        $total = $modelo->contarHistorial($filtros);
+        $pagina = min(max(1, (int) ($_GET['pagina'] ?? 1)), max(1, (int) ceil($total / $porPagina)));
+        $revisiones = $modelo->historial($filtros, $porPagina, ($pagina - 1) * $porPagina);
+        $encuestadores = $modelo->encuestadores();
+        $totales = $modelo->totalesRevisiones();
+
+        $parametros = ['action' => 'calidad_historial'];
+        foreach ($filtros as $k => $v) {
+            if ($v !== '' && $v !== 0) { $parametros[$k] = $v; }
+        }
+
+        require_once __DIR__ . '/../views/calidad/historial.php';
+    }
+
+    // Una encuesta en modo lectura (ya revisada o pendiente)
+    public function detalle() {
+        requerirRol([4]);
+
+        $idEncuesta = filter_var($_GET['id'] ?? '', FILTER_VALIDATE_INT);
+        $modelo = new RevisionModel();
+        $encuesta = $idEncuesta ? $modelo->obtenerEncuesta($idEncuesta) : false;
+
+        if (!$encuesta) {
+            guardarMensaje('error', 'Esa encuesta no existe.');
+            header("Location: index.php?action=calidad_historial");
+            exit();
+        }
+
+        [$menores, $alertas] = $this->calcularEdades($encuesta, $modelo->menoresDeEncuesta($idEncuesta));
+        $historial = $modelo->historialDeEncuesta($idEncuesta);
+
+        require_once __DIR__ . '/../views/calidad/detalle.php';
+    }
+
+    // Indicadores de calidad: resultados, tendencia y desempeño por encuestador
+    public function indicadores() {
+        requerirRol([4]);
+
+        $modelo = new RevisionModel();
+        $totales = $modelo->totalesRevisiones();
+        $pendientes = count($modelo->encuestasPorRevisar());
+        $conEdadIncorrecta = $modelo->pendientesConEdadIncorrecta();
+        $porDia = $modelo->revisionesPorDia();
+        $porEncuestador = $modelo->calidadPorEncuestador();
+        $revisores = $modelo->productividadRevisores();
+
+        require_once __DIR__ . '/../views/calidad/indicadores.php';
     }
 }
 ?>

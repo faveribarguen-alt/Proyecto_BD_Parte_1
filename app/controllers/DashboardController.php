@@ -13,6 +13,8 @@ class DashboardController {
         $porEstado = $modelo->porEstado();
         $porComuna = $modelo->porComuna();
         $alertas = $modelo->alertasPrioritarias();
+        $actividad = $modelo->actividadReciente();
+        $rendimiento = $modelo->rendimientoEncuestadores();
 
         require __DIR__ . '/../views/dashboard/IndexDashboard.php';
     }

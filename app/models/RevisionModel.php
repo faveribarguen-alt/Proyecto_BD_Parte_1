@@ -150,5 +150,137 @@ class RevisionModel {
             return ['ok' => false, 'error' => 'No se pudo guardar la revisión. Intenta de nuevo.'];
         }
     }
+
+    // ---------- Historial completo de revisiones ----------
+
+    public function encuestadores() {
+        return $this->conn->query(
+            "SELECT DISTINCT u.id_usuario, u.nombres, u.apellidos
+             FROM encuestas e INNER JOIN usuarios u ON u.id_usuario = e.id_encuestador
+             ORDER BY u.nombres"
+        )->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    private function condicionesHistorial(array $f, array &$p) {
+        $donde = [];
+        if ($f['q'] !== '') {
+            $donde[] = "(s.radicado LIKE :q1 OR so.nombres LIKE :q2 OR so.apellidos LIKE :q3
+                         OR CONCAT(so.nombres, ' ', so.apellidos) LIKE :q4)";
+            foreach (['q1', 'q2', 'q3', 'q4'] as $k) { $p[$k] = '%' . $f['q'] . '%'; }
+        }
+        if (in_array($f['resultado'], ['apto', 'no_apto', 'devuelta'], true)) {
+            $donde[] = "r.resultado = :resultado";
+            $p['resultado'] = $f['resultado'];
+        }
+        if ($f['encuestador'] > 0) {
+            $donde[] = "e.id_encuestador = :encuestador";
+            $p['encuestador'] = $f['encuestador'];
+        }
+        if ($f['desde'] !== '') {
+            $donde[] = "r.revisada_en >= :desde";
+            $p['desde'] = $f['desde'];
+        }
+        if ($f['hasta'] !== '') {
+            $donde[] = "r.revisada_en < DATE_ADD(:hasta, INTERVAL 1 DAY)";
+            $p['hasta'] = $f['hasta'];
+        }
+        return count($donde) ? " WHERE " . implode(' AND ', $donde) : "";
+    }
+
+    private const DESDE_HISTORIAL = " FROM revisiones r
+            INNER JOIN encuestas e ON e.id_encuesta = r.id_encuesta
+            INNER JOIN solicitudes s ON s.id_solicitud = e.id_solicitud
+            INNER JOIN solicitantes so ON so.id_solicitante = s.id_solicitante
+            INNER JOIN usuarios ue ON ue.id_usuario = e.id_encuestador
+            INNER JOIN usuarios uc ON uc.id_usuario = r.id_usuario_calidad ";
+
+    private function enlazarHistorial($stmt, array $p) {
+        foreach ($p as $k => $v) {
+            $stmt->bindValue(':' . $k, $v, $k === 'encuestador' ? PDO::PARAM_INT : PDO::PARAM_STR);
+        }
+    }
+
+    public function contarHistorial(array $filtros) {
+        $p = [];
+        $stmt = $this->conn->prepare("SELECT COUNT(*)" . self::DESDE_HISTORIAL . $this->condicionesHistorial($filtros, $p));
+        $this->enlazarHistorial($stmt, $p);
+        $stmt->execute();
+        return (int) $stmt->fetchColumn();
+    }
+
+    public function historial(array $filtros, $limite, $desplazamiento) {
+        $p = [];
+        $sql = "SELECT r.id_revision, r.id_encuesta, r.resultado, r.observaciones, r.revisada_en,
+                       s.radicado, s.estado AS estado_solicitud,
+                       so.nombres, so.apellidos,
+                       ue.nombres AS enc_nombres, ue.apellidos AS enc_apellidos,
+                       uc.nombres AS rev_nombres, uc.apellidos AS rev_apellidos"
+             . self::DESDE_HISTORIAL . $this->condicionesHistorial($filtros, $p)
+             . " ORDER BY r.revisada_en DESC, r.id_revision DESC
+                 LIMIT " . (int) $limite . " OFFSET " . (int) $desplazamiento;
+        $stmt = $this->conn->prepare($sql);
+        $this->enlazarHistorial($stmt, $p);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    // ---------- Indicadores ----------
+
+    public function totalesRevisiones() {
+        $query = "SELECT COUNT(*) AS total,
+                         COALESCE(SUM(resultado = 'apto'), 0) AS aptas,
+                         COALESCE(SUM(resultado = 'no_apto'), 0) AS no_aptas,
+                         COALESCE(SUM(resultado = 'devuelta'), 0) AS devueltas
+                  FROM revisiones";
+        return $this->conn->query($query)->fetch(PDO::FETCH_ASSOC);
+    }
+
+    // Pendientes cuyos menores tienen una edad que no corresponde a su fecha de nacimiento
+    public function pendientesConEdadIncorrecta() {
+        $query = "SELECT COUNT(DISTINCT e.id_encuesta)
+                  FROM encuestas e
+                  INNER JOIN solicitudes s ON s.id_solicitud = e.id_solicitud AND s.estado = 'visitada'
+                  INNER JOIN menores m ON m.id_encuesta = e.id_encuesta
+                  WHERE TIMESTAMPDIFF(YEAR, m.fecha_nacimiento, e.fecha_visita) <> m.edad_declarada";
+        return (int) $this->conn->query($query)->fetchColumn();
+    }
+
+    // Revisiones por día en los últimos 14 días, separadas por resultado
+    public function revisionesPorDia() {
+        $query = "SELECT DATE(revisada_en) AS dia,
+                         SUM(resultado = 'apto') AS aptas,
+                         SUM(resultado = 'no_apto') AS no_aptas,
+                         SUM(resultado = 'devuelta') AS devueltas
+                  FROM revisiones
+                  WHERE revisada_en >= DATE_SUB(CURDATE(), INTERVAL 13 DAY)
+                  GROUP BY DATE(revisada_en)
+                  ORDER BY dia ASC";
+        return $this->conn->query($query)->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    // Calidad del trabajo de cada encuestador según las revisiones recibidas
+    public function calidadPorEncuestador() {
+        $query = "SELECT u.id_usuario, u.nombres, u.apellidos,
+                         COUNT(r.id_revision) AS total,
+                         SUM(r.resultado = 'apto') AS aptas,
+                         SUM(r.resultado = 'no_apto') AS no_aptas,
+                         SUM(r.resultado = 'devuelta') AS devueltas
+                  FROM revisiones r
+                  INNER JOIN encuestas e ON e.id_encuesta = r.id_encuesta
+                  INNER JOIN usuarios u ON u.id_usuario = e.id_encuestador
+                  GROUP BY u.id_usuario, u.nombres, u.apellidos
+                  ORDER BY total DESC, u.nombres ASC";
+        return $this->conn->query($query)->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    // Cuántas revisiones hizo cada persona de calidad
+    public function productividadRevisores() {
+        $query = "SELECT u.nombres, u.apellidos, COUNT(*) AS total
+                  FROM revisiones r
+                  INNER JOIN usuarios u ON u.id_usuario = r.id_usuario_calidad
+                  GROUP BY u.id_usuario, u.nombres, u.apellidos
+                  ORDER BY total DESC LIMIT 6";
+        return $this->conn->query($query)->fetchAll(PDO::FETCH_ASSOC);
+    }
 }
 ?>

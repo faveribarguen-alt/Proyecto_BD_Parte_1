@@ -1,0 +1,640 @@
+/* =========================================
+   ENCUESTAS360 - TEMA CLARO / OSCURO
+   Se carga desde el menú lateral, así que
+   aplica a los 5 perfiles. El tema oscuro
+   solo cambia la pantalla (no la impresión).
+========================================= */
+
+/* ---------- Menú: con muchos enlaces, se desplaza ---------- */
+
+.sidebar {
+    overflow-y: auto;
+}
+
+/* ---------- Tarjeta del usuario (lleva a Mi perfil) ---------- */
+
+a.sidebar-profile {
+    margin: 0 -8px;
+    border-radius: 12px;
+    color: inherit;
+    text-decoration: none;
+    transition: background .2s ease;
+}
+
+a.sidebar-profile:hover {
+    background: var(--lavender-light);
+}
+
+html[data-theme="dark"] a.sidebar-profile:hover {
+    background: #2D2348;
+}
+
+/* ---------- Botón del menú (ambos temas) ---------- */
+
+.theme-toggle {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    margin-bottom: 4px;
+    padding: 12px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    transition: .2s ease;
+}
+
+.theme-toggle:hover {
+    background: var(--lavender-light);
+    color: var(--purple);
+}
+
+.theme-toggle .theme-icon {
+    width: 20px;
+    color: var(--purple);
+    font-size: 18px;
+    text-align: center;
+}
+
+.theme-toggle .theme-switch {
+    position: relative;
+    width: 34px;
+    height: 19px;
+    margin-left: auto;
+    border-radius: 20px;
+    background: var(--lavender);
+    transition: .25s ease;
+}
+
+.theme-toggle .theme-switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
+    transition: .25s ease;
+}
+
+html[data-theme="dark"] .theme-toggle .theme-switch {
+    background: #8B50E0;
+}
+
+html[data-theme="dark"] .theme-toggle .theme-switch::after {
+    transform: translateX(15px);
+}
+
+/* Transición suave al cambiar de tema */
+html.cambiando-tema *,
+html.cambiando-tema *::before,
+html.cambiando-tema *::after {
+    transition: background-color .25s ease, color .25s ease, border-color .25s ease !important;
+}
+
+/* =========================================
+   TEMA OSCURO
+========================================= */
+
+@media screen {
+
+html[data-theme="dark"] {
+    color-scheme: dark;
+
+    /* Paleta */
+    --bg: #120E1B;
+    --surface: #1B1527;
+    --surface-2: #231C33;
+    --surface-3: #2B2340;
+    --border: #33294B;
+    --border-soft: #2A2140;
+    --text: #CFC5E1;
+    --text-strong: #F2ECFB;
+    --muted: #9A8EB2;
+    --accent: #B58CF7;
+    --accent-2: #CBB0FA;
+    --chip: #2E2449;
+    --btn: #7F48D6;
+    --btn-hover: #6E3AC4;
+
+    /* Variables que ya usan ventanilla y los paneles */
+    --purple: var(--accent);
+    --purple-dark: var(--accent-2);
+    --lavender: #46395F;
+    --lavender-light: #2A2140;
+    --lavender-soft: #1F1830;
+    --white: var(--surface);
+    --charcoal: var(--text-strong);
+    --text: #CFC5E1;
+    --green: #4FC795;
+    --orange: #E6A24E;
+    --red: #F08DA3;
+    --red-soft: #3A1F2B;
+    --blue: #8FB4F5;
+    --blue-soft: #1F2B47;
+}
+
+/* Textos que deben seguir blancos sobre fondos de color */
+html[data-theme="dark"] :is(.brand-icon, .btn-primary, .btn-submit, .profile-avatar-lg) {
+    color: #fff;
+}
+
+/* ---------- Fondo general ---------- */
+
+html[data-theme="dark"] body,
+html[data-theme="dark"] .pagina-puntos {
+    background: var(--bg);
+    color: var(--text-strong);
+}
+
+/* ---------- Menú lateral ---------- */
+
+html[data-theme="dark"] .sidebar {
+    background: var(--surface);
+    border-right-color: var(--border);
+}
+
+html[data-theme="dark"] .sidebar-brand,
+html[data-theme="dark"] .sidebar-bottom {
+    border-color: var(--border);
+}
+
+html[data-theme="dark"] .sidebar-brand h2 {
+    color: var(--accent-2);
+}
+
+html[data-theme="dark"] .sidebar-link:hover,
+html[data-theme="dark"] .sidebar-link.active {
+    background: #2D2348;
+    color: var(--accent-2);
+}
+
+html[data-theme="dark"] .sidebar-section {
+    color: #7F7396;
+}
+
+html[data-theme="dark"] .sidebar-logout {
+    color: #F08DA3;
+}
+
+html[data-theme="dark"] .sidebar-logout:hover {
+    background: #3A1F2B;
+}
+
+html[data-theme="dark"] .theme-toggle:hover {
+    background: #2D2348;
+    color: var(--accent-2);
+}
+
+/* ---------- Tarjetas y paneles (superficies) ---------- */
+
+html[data-theme="dark"] :is(
+    .header-date, .stat-card, .table-section, .form-container, .form-card,
+    .report-card, .chart-card, .delivery-intro, .puntos-info,
+    .puntos-map-section, .puntos-table-section, .punto-stat-card,
+    .estadistica-card, .inicio-seccion, .bitacora-resumen, .bitacora-filtro,
+    .bitacora-tabla-contenedor, .panel-distribucion, .tarjeta-resumen,
+    .geo-card, .geo-panel, .hojas-tarjeta, .detalle-hoja-panel,
+    .consulta-stat-card, .consulta-filter-section, .tabla-distribucion,
+    .hojas-btn-volver, .filter-card, .pager a, .pager span
+) {
+    background: var(--surface);
+    border-color: var(--border);
+    box-shadow: 0 6px 22px rgba(0, 0, 0, .28);
+}
+
+html[data-theme="dark"] .tarjeta-resumen {
+    border-left-color: #8B50E0;
+}
+
+html[data-theme="dark"] :is(.stat-card:hover, .report-card:hover) {
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .4);
+}
+
+/* Superficies secundarias */
+html[data-theme="dark"] :is(
+    .hojas-resumen, .hojas-aviso, .detalle-dato, .geo-pendiente-item,
+    .informacion-jornada div, .mensaje-vacio, .mensaje-informativo, .fila-menor,
+    .option-card, .history-item .status-badge
+) {
+    background: var(--surface-2);
+    border-color: var(--border);
+    color: var(--text);
+}
+
+/* ---------- Títulos y textos ---------- */
+
+html[data-theme="dark"] :is(
+    h1, h2, h3, .enrutador-inicio, .hojas-main, .detalle-hoja,
+    .inicio-header h1, .estadistica-card strong, .seccion-encabezado h2,
+    .bitacora-header h1, .bitacora-resumen strong, .bitacora-ciudadano,
+    .encabezado-distribucion h1, .panel-distribucion h2, .tarjeta-resumen strong,
+    .informacion-jornada strong, .geo-header h1, .geo-card strong,
+    .geo-panel-heading h2, .hojas-header h1, .hojas-titulo-seccion h2,
+    .detalle-hoja-header h1, .detalle-hoja-titulo h2, .detalle-dato strong,
+    .detalle-tabla tbody td strong, .consulta-stat-card strong,
+    .consulta-heading h2, .consulta-empty strong, .puntos-info h2,
+    .puntos-section-heading h2, .punto-stat-card strong, .puntos-table td strong,
+    .delivery-intro h2, .delivery-empty strong, .hojas-encuestador,
+    .hojas-vacia strong, .stat-card h2, .option-card strong, .detail-item strong,
+    .puntos-table td strong
+) {
+    color: var(--text-strong);
+}
+
+html[data-theme="dark"] .alert-card h3 {
+    color: var(--accent-2);
+}
+
+html[data-theme="dark"] :is(
+    .dashboard-header p, .inicio-header p, .seccion-encabezado p,
+    .section-heading p, .bitacora-header p, .bitacora-resumen span,
+    .bitacora-ubicacion, .encabezado-distribucion p, .tarjeta-resumen span,
+    .titulo-panel p, .acciones-distribucion p, .geo-header p, .geo-card span,
+    .geo-indicador span, .geo-panel-heading p, .geo-leyenda, .hojas-header p,
+    .hojas-titulo-seccion p, .hojas-aviso p, .hojas-resumen p, .detalle-hoja-header p,
+    .detalle-hoja-titulo p, .consulta-heading p, .consulta-stat-card span,
+    .consulta-empty p, .puntos-info p, .puntos-section-heading p,
+    .punto-stat-card span, .delivery-intro p, .delivery-empty p,
+    .stat-card span, .stat-card small, .estadistica-card span,
+    .estadistica-card small, .consulta-stat-card small, .punto-stat-card small,
+    .requests-table td small, .tabla-enrutador td small, .geo-pendiente-item small,
+    .form-help, .form-group label, .detail-item span, .option-card small,
+    .progress-cell small, .history-item small, .cell-muted, .dashboard-footer,
+    .bitacora-footer, .geo-footer, .detalle-hoja-footer, .resumen-texto,
+    .alert-card p, .chart-card > p, .report-card > p, .link-cancel
+) {
+    color: var(--muted);
+}
+
+html[data-theme="dark"] :is(
+    .dashboard-label, .inicio-etiqueta, .bitacora-label, .hojas-etiqueta,
+    .geo-label, .informes-etiqueta, .enlace-seccion, .section-heading a,
+    .hojas-enlace, .hojas-numero, .resumen-numero, .geo-radicado, .geo-enlace,
+    .bitacora-radicado, .bitacora-mapa, .detalle-mapa, .page-back,
+    .requests-table td strong, .tabla-enrutador td strong, .geo-pendiente-item strong,
+    .form-container h3, .menores-bloque h3, .detalle-numero
+) {
+    color: var(--accent);
+}
+
+html[data-theme="dark"] .detalle-numero {
+    color: var(--accent) !important;
+}
+
+/* ---------- Tablas ---------- */
+
+html[data-theme="dark"] :is(
+    .requests-table th, .tabla-enrutador th, .bitacora-tabla thead,
+    .bitacora-tabla th, .tabla-distribucion th, .geo-tabla thead, .geo-tabla th,
+    .hojas-tabla thead th, .detalle-tabla thead th, .puntos-table thead,
+    .puntos-table th
+) {
+    background: var(--surface-3);
+    color: var(--accent-2);
+    border-color: var(--border);
+}
+
+html[data-theme="dark"] :is(
+    .requests-table td, .tabla-enrutador td, .bitacora-tabla td,
+    .tabla-distribucion td, .geo-tabla td, .hojas-tabla tbody td,
+    .detalle-tabla tbody td, .puntos-table td
+) {
+    color: var(--text);
+    border-bottom-color: var(--border-soft);
+}
+
+html[data-theme="dark"] :is(
+    .requests-table tbody tr:hover, .bitacora-tabla tbody tr:hover,
+    .geo-tabla tbody tr:hover, .hojas-tabla tbody tr:hover,
+    .detalle-tabla tbody tr:hover, .puntos-table tbody tr:hover
+) {
+    background: var(--surface-2);
+}
+
+html[data-theme="dark"] .tabla-distribucion tbody tr:hover td {
+    background: var(--surface-2);
+}
+
+html[data-theme="dark"] :is(
+    .empty-table, .tabla-vacia, .bitacora-vacia, .geo-vacio,
+    .geo-sin-pendientes, .puntos-empty, .detalle-tabla-vacia, .detalle-sin-mapa,
+    .bitacora-sin-gps, .hojas-vacia small, .detalle-nota
+) {
+    color: var(--muted) !important;
+}
+
+/* ---------- Formularios ---------- */
+
+html[data-theme="dark"] :is(
+    .form-group input, .form-group select, .form-group textarea,
+    .fila-menor input, .bitacora-campo input, .campo-fecha input,
+    .hojas-campo select, .hojas-campo input, .consulta-form input,
+    .consulta-form select, .tabla-distribucion select, .campo input
+) {
+    background: var(--surface-2);
+    border-color: var(--border);
+    color: var(--text-strong);
+}
+
+html[data-theme="dark"] :is(
+    .form-group input:focus, .form-group select:focus, .form-group textarea:focus,
+    .fila-menor input:focus, .bitacora-campo input:focus, .campo-fecha input:focus,
+    .hojas-campo select:focus, .hojas-campo input:focus,
+    .consulta-form input:focus, .consulta-form select:focus
+) {
+    border-color: #8B50E0;
+    box-shadow: 0 0 0 3px rgba(139, 80, 224, .25);
+}
+
+html[data-theme="dark"] ::placeholder {
+    color: #7C7096;
+}
+
+html[data-theme="dark"] :is(
+    .bitacora-campo label, .campo-fecha label, .hojas-campo label,
+    .consulta-form label
+) {
+    color: var(--text);
+}
+
+/* ---------- Chips, iconos e insignias lavanda ---------- */
+
+html[data-theme="dark"] :is(
+    .profile-avatar, .inicio-fecha, .bitacora-fecha, .bitacora-resumen-icono,
+    .bitacora-estado, .hojas-fecha, .hojas-icono, .hojas-icono-secundario,
+    .hojas-cantidad, .consulta-stat-icon, .consulta-counter, .geo-indicador,
+    .geo-contador, .geo-card-icono, .geo-asignado, .estado-enrutador,
+    .delivery-total, .delivery-quantity, .delivery-intro-icon, .puntos-info-icon,
+    .puntos-contador, .puntos-map-label, .punto-stat-icon, .map-status,
+    .puntos-counter, .section-pill, .etiqueta-zona, .stat-icon.purple,
+    .stat-icon.lavender, .estadistica-icono.morado, .status-neutral
+) {
+    background: var(--chip);
+    color: var(--accent-2);
+    border-color: #46395F;
+}
+
+html[data-theme="dark"] :is(.puntos-contador span, .puntos-contador strong, .delivery-total) {
+    color: var(--accent-2);
+}
+
+html[data-theme="dark"] .map-status > span {
+    background: var(--accent);
+}
+
+html[data-theme="dark"] .principal-type { background: var(--chip); color: var(--accent-2); }
+html[data-theme="dark"] .secondary-type { background: #26203A; color: #A99BC7; }
+
+/* ---------- Colores semánticos ---------- */
+
+/* Naranja / pendiente */
+html[data-theme="dark"] :is(
+    .stat-icon.orange, .estadistica-icono.naranja, .vencidas-icon,
+    .status-warning, .estado-radicada, .geo-pendiente,
+    .status-badge.st-radicada, .status-badge.st-programada, .status-badge.st-asignada
+) {
+    background: #3A2A14;
+    color: #F0B467;
+}
+
+/* Verde / correcto */
+html[data-theme="dark"] :is(
+    .stat-icon.green, .estadistica-icono.verde, .status-success,
+    .estado-visitada, .estado-cerrada, .estado-apto,
+    .status-badge.st-apto, .status-badge.st-cerrada
+) {
+    background: #12302A;
+    color: #6FD9AB;
+}
+
+/* Azul / en proceso */
+html[data-theme="dark"] :is(
+    .stat-icon.blue, .status-info, .estado-en_campo, .hojas-estado.estado-en_campo,
+    .status-badge.st-en_campo, .status-badge.st-visitada, .status-badge.st-en_revision
+) {
+    background: #1F2B47;
+    color: #8FB4F5;
+}
+
+/* Rojo / problema */
+html[data-theme="dark"] :is(
+    .stat-icon.red, .estadistica-icono.rosado, .status-danger,
+    .estado-vencida, .estado-no_apto, .estado-cancelada,
+    .status-badge.st-no_apto, .status-badge.st-cancelada
+) {
+    background: #3A1F2B;
+    color: #F08DA3;
+}
+
+/* Programada / asignada (lavanda) y devuelta */
+html[data-theme="dark"] :is(.estado-asignada, .estado-programada, .hojas-estado.estado-programada) {
+    background: var(--chip);
+    color: var(--accent-2);
+}
+
+html[data-theme="dark"] .status-badge.st-devuelta {
+    background: #3A2A14;
+    color: #F0B467;
+}
+
+html[data-theme="dark"] .hojas-estado.estado-cerrada {
+    background: #12302A;
+    color: #6FD9AB;
+}
+
+html[data-theme="dark"] .fecha-vencida { color: #F08D6B; }
+html[data-theme="dark"] .fecha-normal { color: var(--text); }
+
+/* ---------- Alertas y mensajes ---------- */
+
+html[data-theme="dark"] .alert-card {
+    background: #231B36;
+    border-color: #3A2D57;
+}
+
+html[data-theme="dark"] .alert-icon {
+    background: #36294F;
+    color: var(--accent-2);
+}
+
+html[data-theme="dark"] .alert-card.danger {
+    background: #2D1925;
+    border-color: #55283A;
+}
+
+html[data-theme="dark"] .alert-card.danger .alert-icon {
+    background: #4A2433;
+    color: #F08DA3;
+}
+
+html[data-theme="dark"] .alert-card.danger h3 { color: #F4A7B8; }
+html[data-theme="dark"] .alert-card.danger p,
+html[data-theme="dark"] .alert-card.danger .alert-list { color: #C99AA6; }
+
+html[data-theme="dark"] :is(.alerta-ok, .alert-success, .hojas-main .alerta-ok) {
+    background: #12302A;
+    border-color: #1E5445;
+    color: #6FD9AB;
+}
+
+html[data-theme="dark"] :is(.alerta-error, .alert-error, .mensaje-error, .hojas-main .alerta-error) {
+    background: #3A1F2B;
+    border-color: #55283A;
+    color: #F4A7B8;
+}
+
+html[data-theme="dark"] :is(.alerta-aviso, .geo-alerta) {
+    background: #3A2A14;
+    border-color: #5E4520;
+    color: #F0B467;
+}
+
+/* ---------- Barras de avance y opciones ---------- */
+
+html[data-theme="dark"] .progress-bar {
+    background: var(--surface-3);
+}
+
+html[data-theme="dark"] .option-card:hover {
+    border-color: #55467A;
+}
+
+html[data-theme="dark"] .option-card:has(input:checked) {
+    background: #2D2348;
+    border-color: #8B50E0;
+    box-shadow: 0 0 0 3px rgba(139, 80, 224, .22);
+}
+
+html[data-theme="dark"] .option-card.option-ok:has(input:checked) {
+    background: #12302A;
+    border-color: #4FC795;
+    box-shadow: 0 0 0 3px rgba(79, 199, 149, .18);
+}
+
+html[data-theme="dark"] .option-card.option-bad:has(input:checked) {
+    background: #3A1F2B;
+    border-color: #F08DA3;
+    box-shadow: 0 0 0 3px rgba(240, 141, 163, .18);
+}
+
+html[data-theme="dark"] .option-card.option-warn:has(input:checked) {
+    background: #3A2A14;
+    border-color: #E6A24E;
+    box-shadow: 0 0 0 3px rgba(230, 162, 78, .18);
+}
+
+html[data-theme="dark"] .history-item {
+    border-bottom-color: var(--border-soft);
+}
+
+html[data-theme="dark"] .menores-bloque,
+html[data-theme="dark"] .detail-grid + .detail-grid {
+    border-top-color: var(--border);
+}
+
+/* ---------- Mapas (Leaflet) ---------- */
+
+html[data-theme="dark"] .leaflet-tile-pane {
+    filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.7);
+}
+
+html[data-theme="dark"] :is(#mapa, #mapaGeorreferenciacion, #mapa-ruta) {
+    border-color: var(--border);
+    background: var(--surface-2);
+}
+
+html[data-theme="dark"] :is(.leaflet-popup-content-wrapper, .leaflet-popup-tip) {
+    background: var(--surface-2);
+    color: var(--text);
+}
+
+html[data-theme="dark"] .leaflet-popup-content strong { color: var(--accent-2); }
+html[data-theme="dark"] .leaflet-popup-content em { color: var(--accent); }
+html[data-theme="dark"] .leaflet-container a { color: var(--accent); }
+
+html[data-theme="dark"] .leaflet-control-attribution {
+    background: rgba(27, 21, 39, .85);
+    color: var(--muted);
+}
+
+html[data-theme="dark"] .leaflet-bar a {
+    background: var(--surface-2);
+    color: var(--text);
+    border-bottom-color: var(--border);
+}
+
+/* ---------- Varios ---------- */
+
+html[data-theme="dark"] :is(.legend-item, .puntos-table td) { color: var(--text); }
+html[data-theme="dark"] hr { border-color: var(--border) !important; }
+
+html[data-theme="dark"] .pager a:hover {
+    background: var(--chip);
+}
+
+html[data-theme="dark"] .pager .actual {
+    background: var(--btn);
+    border-color: var(--btn);
+    color: #fff;
+}
+
+/* Scrollbars */
+html[data-theme="dark"] ::-webkit-scrollbar { width: 11px; height: 11px; }
+html[data-theme="dark"] ::-webkit-scrollbar-track { background: var(--bg); }
+html[data-theme="dark"] ::-webkit-scrollbar-thumb {
+    background: #3A2F55;
+    border-radius: 10px;
+    border: 2px solid var(--bg);
+}
+
+} /* fin @media screen */
+
+/* ---------- Componentes nuevos en modo oscuro ---------- */
+
+@media screen {
+
+html[data-theme="dark"] .filter-card,
+html[data-theme="dark"] .theme-choice {
+    background: var(--surface);
+    border-color: var(--border);
+    box-shadow: none;
+}
+
+html[data-theme="dark"] .filter-card {
+    box-shadow: 0 6px 22px rgba(0, 0, 0, .28);
+}
+
+html[data-theme="dark"] .role-badge.role-5 { background: #3A1F2B; color: #F08DA3; }
+html[data-theme="dark"] .role-badge.role-4 { background: #12302A; color: #6FD9AB; }
+html[data-theme="dark"] .role-badge.role-3 { background: #1F2B47; color: #8FB4F5; }
+html[data-theme="dark"] .role-badge.role-2 { background: #3A2A14; color: #F0B467; }
+html[data-theme="dark"] .role-badge.role-1 { background: var(--chip); color: var(--accent-2); }
+
+html[data-theme="dark"] .avatar-sm { background: var(--chip); color: var(--accent-2); }
+
+html[data-theme="dark"] .timeline li::before { border-color: var(--surface); box-shadow: 0 0 0 2px #46395F; }
+html[data-theme="dark"] .timeline::before { background: #46395F; }
+html[data-theme="dark"] .stack-bar,
+html[data-theme="dark"] .password-meter { background: var(--surface-3); }
+
+html[data-theme="dark"] .empty-state span { color: #46395F; }
+html[data-theme="dark"] .empty-state { color: var(--muted); }
+html[data-theme="dark"] .person-cell small,
+html[data-theme="dark"] .rate-label,
+html[data-theme="dark"] .password-hint,
+html[data-theme="dark"] .profile-card-head p { color: var(--muted); }
+
+html[data-theme="dark"] .theme-choice { color: var(--text); background: var(--surface-2); }
+html[data-theme="dark"] .theme-choice.activo { border-color: #8B50E0; box-shadow: 0 0 0 3px rgba(139, 80, 224, .22); }
+
+html[data-theme="dark"] .chip { background: var(--surface-2); border-color: var(--border); color: var(--text); }
+html[data-theme="dark"] .chip.activo { background: var(--btn); border-color: var(--btn); color: #fff; }
+
+} /* fin @media screen */
