@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Servidor: 127.0.0.1
--- Tiempo de generación: 12-11-2026 a las 00:03:37
+-- Tiempo de generación: 09-12-2026 a las 04:13:47
 -- Versión del servidor: 10.4.32-MariaDB
 -- Versión de PHP: 8.2.12
 
@@ -20,6 +20,79 @@ SET time_zone = "+00:00";
 --
 -- Base de datos: `encuestas_db`
 --
+
+DELIMITER $$
+--
+-- Procedimientos
+--
+CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_generar_hoja_ruta` (IN `p_id_encuestador` INT UNSIGNED, IN `p_id_enrutador` INT UNSIGNED, IN `p_fecha_visita` DATE, IN `p_limite` INT, OUT `p_id_carga` INT UNSIGNED, OUT `p_cantidad` INT)   BEGIN
+    DECLARE v_encuestador_valido INT DEFAULT 0;
+
+    -- Si algo falla a mitad de camino, se deshace todo y se avisa del error
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+
+    -- El encuestador debe existir, estar activo y tener el rol de encuestador (3)
+    SELECT COUNT(*) INTO v_encuestador_valido
+    FROM usuarios
+    WHERE id_usuario = p_id_encuestador AND id_rol = 3 AND estado = 'activo';
+
+    IF v_encuestador_valido = 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El encuestador seleccionado no es válido';
+    END IF;
+
+    IF p_limite < 1 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El límite de solicitudes debe ser mayor que cero';
+    END IF;
+
+    START TRANSACTION;
+
+    INSERT INTO cargas (id_encuestador, id_enrutador, fecha_visita, estado)
+    VALUES (p_id_encuestador, p_id_enrutador, p_fecha_visita, 'programada');
+    SET p_id_carga = LAST_INSERT_ID();
+
+    -- Se asignan las más urgentes primero, agrupadas por comuna y barrio
+    UPDATE solicitudes s
+    INNER JOIN (
+        SELECT s2.id_solicitud
+        FROM solicitudes s2
+        INNER JOIN solicitantes so ON so.id_solicitante = s2.id_solicitante
+        INNER JOIN barrios b ON b.id_barrio = so.id_barrio
+        WHERE s2.estado = 'radicada' AND s2.id_carga IS NULL
+        ORDER BY s2.fecha_limite ASC, b.id_comuna ASC, b.id_barrio ASC, s2.id_solicitud ASC
+        LIMIT p_limite
+    ) elegidas ON elegidas.id_solicitud = s.id_solicitud
+    SET s.id_carga = p_id_carga, s.estado = 'asignada'
+    WHERE s.estado = 'radicada' AND s.id_carga IS NULL;
+
+    SELECT COUNT(*) INTO p_cantidad FROM solicitudes WHERE id_carga = p_id_carga;
+
+    IF p_cantidad = 0 THEN
+        ROLLBACK;
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'No hay solicitudes pendientes para asignar';
+    END IF;
+
+    -- Constancia del cambio de estado de cada solicitud
+    INSERT INTO historial_estados (id_solicitud, estado, id_usuario)
+    SELECT id_solicitud, 'asignada', p_id_enrutador
+    FROM solicitudes
+    WHERE id_carga = p_id_carga;
+
+    COMMIT;
+END$$
+
+CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_resumen_por_estado` (IN `p_desde` DATE, IN `p_hasta` DATE)   BEGIN
+    SELECT estado, COUNT(*) AS total
+    FROM solicitudes
+    WHERE fecha_radicacion >= p_desde
+      AND fecha_radicacion < DATE_ADD(p_hasta, INTERVAL 1 DAY)
+    GROUP BY estado;
+END$$
+
+DELIMITER ;
 
 -- --------------------------------------------------------
 
@@ -79,9 +152,34 @@ CREATE TABLE `cargas` (
 --
 
 INSERT INTO `cargas` (`id_carga`, `id_encuestador`, `id_enrutador`, `fecha_visita`, `estado`, `creada_en`, `entregada_en`, `id_usuario_entrega`) VALUES
-(1, 3, 1, '2026-11-09', 'en_campo', '2026-11-08 23:10:34', '2026-11-09 19:21:17', 2),
-(2, 3, 1, '2026-11-10', 'programada', '2026-11-10 00:26:41', NULL, NULL),
-(3, 3, 1, '2026-11-11', 'programada', '2026-11-11 05:32:02', NULL, NULL);
+(1, 3, 1, '2026-11-09', 'cerrada', '2026-11-08 23:10:34', '2026-11-09 19:21:17', 2),
+(2, 3, 1, '2026-11-10', 'cerrada', '2026-11-10 00:26:41', '2026-11-12 14:33:29', 2),
+(4, 18, 1, '2026-12-01', 'programada', '2026-11-30 23:20:01', NULL, NULL),
+(5, 3, 1, '2026-12-08', 'en_campo', '2026-12-09 02:48:52', '2026-12-08 22:05:30', 2);
+
+--
+-- Disparadores `cargas`
+--
+DELIMITER $$
+CREATE TRIGGER `trg_validar_entrega_hoja` BEFORE UPDATE ON `cargas` FOR EACH ROW BEGIN
+    IF OLD.estado = 'cerrada' AND NEW.estado <> 'cerrada' THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Una hoja de ruta cerrada no se puede reabrir';
+    END IF;
+
+    IF OLD.estado = 'programada' AND NEW.estado = 'en_campo' THEN
+        IF NEW.fecha_visita > CURDATE() THEN
+            SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'La hoja no se puede entregar antes de su fecha de visita';
+        END IF;
+
+        IF NEW.entregada_en IS NULL THEN
+            SET NEW.entregada_en = NOW();
+        END IF;
+    END IF;
+END
+$$
+DELIMITER ;
 
 -- --------------------------------------------------------
 
@@ -152,6 +250,15 @@ CREATE TABLE `encuestas` (
   `observaciones` text DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+--
+-- Volcado de datos para la tabla `encuestas`
+--
+
+INSERT INTO `encuestas` (`id_encuesta`, `id_solicitud`, `id_encuestador`, `fecha_visita`, `observaciones`) VALUES
+(1, 1, 3, '2026-12-01 22:50:00', NULL),
+(6, 2, 3, '2026-12-03 14:55:00', NULL),
+(7, 3, 3, '2026-12-03 14:55:00', NULL);
+
 -- --------------------------------------------------------
 
 --
@@ -175,7 +282,8 @@ INSERT INTO `georreferenciacion` (`id_geo`, `id_solicitud`, `latitud`, `longitud
 (1, 1, 3.24185311, -76.51501473, 'ventanilla', '2026-11-08 21:54:05'),
 (2, 2, 3.24204660, -76.51540158, 'ventanilla', '2026-11-08 22:54:35'),
 (3, 3, 3.24198744, -76.51539935, 'ventanilla', '2026-11-10 00:25:03'),
-(4, 4, 3.26448046, -76.54508120, 'ventanilla', '2026-11-11 04:55:14');
+(6, 5, 0.00000000, 0.00000000, 'ventanilla', '2026-11-24 20:44:57'),
+(7, 6, 0.00000000, 0.00000000, 'ventanilla', '2026-12-09 02:47:37');
 
 -- --------------------------------------------------------
 
@@ -199,7 +307,14 @@ INSERT INTO `historial_estados` (`id_historial`, `id_solicitud`, `estado`, `id_u
 (1, 1, 'asignada', 1, '2026-11-08 23:10:34'),
 (2, 2, 'asignada', 1, '2026-11-08 23:10:34'),
 (3, 3, 'asignada', 1, '2026-11-10 00:26:41'),
-(4, 4, 'asignada', 1, '2026-11-11 05:32:02');
+(4, 5, 'asignada', 1, '2026-11-30 23:20:01'),
+(5, 1, 'visitada', 3, '2026-12-02 03:51:43'),
+(6, 2, 'visitada', 3, '2026-12-03 19:55:16'),
+(7, 3, 'visitada', 3, '2026-12-03 19:55:51'),
+(8, 1, 'no_apto', 4, '2026-12-03 19:57:11'),
+(9, 2, 'apto', 4, '2026-12-03 19:57:22'),
+(10, 3, 'apto', 4, '2026-12-09 02:21:02'),
+(11, 6, 'asignada', 1, '2026-12-09 02:48:52');
 
 -- --------------------------------------------------------
 
@@ -214,6 +329,14 @@ CREATE TABLE `menores` (
   `fecha_nacimiento` date NOT NULL,
   `edad_declarada` tinyint(3) UNSIGNED NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Volcado de datos para la tabla `menores`
+--
+
+INSERT INTO `menores` (`id_menor`, `id_encuesta`, `nombre`, `fecha_nacimiento`, `edad_declarada`) VALUES
+(1, 1, 'maria', '2026-12-01', 0),
+(2, 7, 'luis', '2026-12-03', 0);
 
 -- --------------------------------------------------------
 
@@ -246,6 +369,19 @@ INSERT INTO `puntos_atencion` (`id_punto`, `nombre`, `direccion`, `es_principal`
 (7, 'Punto de Atención - Comuna 20', 'Comuna 20', 0, 1, 20, 3.42900000, -76.55800000),
 (8, 'Punto de Atención - Comuna 21', 'Comuna 21', 0, 1, 21, 3.40900000, -76.46800000);
 
+--
+-- Disparadores `puntos_atencion`
+--
+DELIMITER $$
+CREATE TRIGGER `trg_proteger_oficina_principal` BEFORE DELETE ON `puntos_atencion` FOR EACH ROW BEGIN
+    IF OLD.es_principal = 1 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'No se puede eliminar la oficina principal';
+    END IF;
+END
+$$
+DELIMITER ;
+
 -- --------------------------------------------------------
 
 --
@@ -260,6 +396,15 @@ CREATE TABLE `revisiones` (
   `observaciones` varchar(255) DEFAULT NULL,
   `revisada_en` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Volcado de datos para la tabla `revisiones`
+--
+
+INSERT INTO `revisiones` (`id_revision`, `id_encuesta`, `id_usuario_calidad`, `resultado`, `observaciones`, `revisada_en`) VALUES
+(1, 1, 4, 'no_apto', 'prueba', '2026-12-03 19:57:11'),
+(2, 6, 4, 'apto', NULL, '2026-12-03 19:57:22'),
+(3, 7, 4, 'apto', NULL, '2026-12-09 02:21:02');
 
 -- --------------------------------------------------------
 
@@ -310,8 +455,8 @@ INSERT INTO `solicitantes` (`id_solicitante`, `tipo_documento`, `numero_document
 (1, 'CC', '1105371870', 'LUIS', 'RENGIFO', '3026658879', NULL, 'CL 20 B  40 F SUR 10', 1),
 (2, 'CC', '51651', 'felipe', 'galindo', '3045451', NULL, 'CL 21 B  41  F SUR 11', 2),
 (3, 'CC', '5165154', 'MIGUEL', 'ARANGO', '3045451474', NULL, 'CL 20 B  40 F SUR 10', 14),
-(4, 'CC', '111495', 'Lucia', 'Arango', '3107772898', NULL, 'trnasversal 17 #10-10 ', 4),
-(5, 'CC', '111495', 'e', 'e', 'e', NULL, 'e', 5);
+(5, 'TI', '1590264897', 'Maria', 'Lopez', '3045451474', NULL, 'CL 20 B  40 F SUR 10', 12),
+(6, 'CC', '1105371870', 'LUIS', 'RAMIREZ', '3045451474', NULL, 'CL 21 B  41  F SUR 11', 5);
 
 -- --------------------------------------------------------
 
@@ -337,10 +482,11 @@ CREATE TABLE `solicitudes` (
 --
 
 INSERT INTO `solicitudes` (`id_solicitud`, `radicado`, `id_solicitante`, `id_punto`, `id_punto_asignado`, `id_usuario_radica`, `id_carga`, `fecha_radicacion`, `fecha_limite`, `estado`) VALUES
-(1, 'RAD-20261108-225405', 1, 1, 1, 2, 1, '2026-11-08 16:54:05', '2026-11-23', 'asignada'),
-(2, 'RAD-20261108-235435', 2, 1, 1, 2, 1, '2026-11-08 17:54:35', '2026-11-23', 'asignada'),
-(3, 'RAD-20261109-192503', 3, 1, 1, 2, 2, '2026-11-09 19:25:03', '2026-11-24', 'asignada'),
-(4, 'RAD-20261110-235514', 4, 1, 1, 2, 3, '2026-11-10 23:55:14', '2026-11-25', 'asignada');
+(1, 'RAD-20261108-225405', 1, 1, 1, 2, 1, '2026-11-08 16:54:05', '2026-11-23', 'no_apto'),
+(2, 'RAD-20261108-235435', 2, 1, 1, 2, 1, '2026-11-08 17:54:35', '2026-11-23', 'apto'),
+(3, 'RAD-20261109-192503', 3, 1, 1, 2, 2, '2026-11-09 19:25:03', '2026-11-24', 'apto'),
+(5, 'RAD-20261124-154457', 5, 5, 8, 32, 4, '2026-11-24 15:44:57', '2026-12-09', 'asignada'),
+(6, 'RAD-20261208-214737', 6, 1, 8, 2, 5, '2026-12-08 21:47:37', '2026-12-23', 'asignada');
 
 -- --------------------------------------------------------
 
@@ -370,36 +516,36 @@ INSERT INTO `usuarios` (`id_usuario`, `id_rol`, `id_punto`, `nombres`, `apellido
 (3, 3, 1, 'Pedro', 'Encuestador', 'encuestador@test.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'activo', '2026-11-08 22:33:25'),
 (4, 4, 1, 'Laura', 'Calidad', 'calidad@test.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'activo', '2026-11-08 22:33:25'),
 (5, 5, 1, 'Admin', 'General', 'admin@test.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'activo', '2026-11-08 22:33:25'),
-(6, 3, 1, 'Andres', 'Ramirez', 'andres@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-11 20:19:24'),
-(7, 3, 1, 'Laura', 'Martinez', 'laura@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-11 20:19:24'),
-(8, 3, 2, 'Carlos', 'Hernandez', 'carlos@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-11 20:19:24'),
-(9, 3, 2, 'Sofia', 'Torres', 'sofia@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-11 20:19:24'),
-(10, 3, 3, 'Daniel', 'Gomez', 'daniel@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-11 20:19:24'),
-(11, 3, 3, 'Valentina', 'Castro', 'valentina@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-11 20:19:24'),
-(12, 3, 4, 'Sebastian', 'Lopez', 'sebastian@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-11 20:19:24'),
-(13, 3, 4, 'Camila', 'Rodriguez', 'camila@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-11 20:19:24'),
-(14, 3, 5, 'Mateo', 'Perez', 'mateo@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-11 20:19:24'),
-(15, 3, 5, 'Isabella', 'Moreno', 'isabella@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-11 20:19:24'),
-(16, 3, 6, 'Juan', 'Vargas', 'juan@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-11 20:19:24'),
-(17, 3, 6, 'Mariana', 'Sanchez', 'mariana@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-11 20:19:24'),
-(18, 3, 7, 'Nicolas', 'Herrera', 'nicolas@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-11 20:19:24'),
-(19, 3, 7, 'Gabriela', 'Diaz', 'gabriela@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-11 20:19:24'),
-(20, 3, 8, 'Samuel', 'Ortiz', 'samuel@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-11 20:19:24'),
-(21, 3, 8, 'Lucia', 'Mendoza', 'lucia@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-11 20:19:24'),
-(22, 3, 7, 'David', 'Rojas', 'david@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-11 20:19:24'),
-(23, 3, 5, 'Paula', 'Jimenez', 'paula@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-11 20:19:24'),
-(24, 3, 4, 'Diego', 'Navarro', 'diego@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-11 20:19:24'),
-(25, 4, 1, 'Natalia', 'Fernandez', 'natalia@encuestas360.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.', 'activo', '2026-11-11 20:31:39'),
-(26, 4, 1, 'Ricardo', 'Molina', 'ricardo@encuestas360.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.', 'activo', '2026-11-11 20:31:39'),
-(27, 4, 1, 'Patricia', 'Cortes', 'patricia@encuestas360.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.', 'activo', '2026-11-11 20:31:39'),
-(28, 4, 1, 'Fernando', 'Silva', 'fernando@encuestas360.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.', 'activo', '2026-11-11 20:31:39'),
-(29, 2, 2, 'Andrea', 'Quintero', 'andrea@encuestas360.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'activo', '2026-11-11 20:31:39'),
-(30, 2, 3, 'Monica', 'Salazar', 'monica@encuestas360.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'activo', '2026-11-11 20:31:39'),
-(31, 2, 4, 'Felipe', 'Cardona', 'felipe@encuestas360.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'activo', '2026-11-11 20:31:39'),
-(32, 2, 5, 'Daniela', 'Acosta', 'daniela@encuestas360.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'activo', '2026-11-11 20:31:39'),
-(33, 2, 6, 'Alejandro', 'Velez', 'alejandro@encuestas360.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'activo', '2026-11-11 20:31:39'),
-(34, 2, 7, 'Carolina', 'Mejia', 'carolina@encuestas360.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'activo', '2026-11-11 20:31:39'),
-(35, 2, 8, 'Jorge', 'Cabrera', 'jorge@encuestas360.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'activo', '2026-11-11 20:31:39');
+(6, 3, 1, 'Andres', 'Ramirez', 'andres@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-12 01:19:24'),
+(7, 3, 1, 'Laura', 'Martinez', 'laura@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-12 01:19:24'),
+(8, 3, 2, 'Carlos', 'Hernandez', 'carlos@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-12 01:19:24'),
+(9, 3, 2, 'Sofia', 'Torres', 'sofia@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-12 01:19:24'),
+(10, 3, 3, 'Daniel', 'Gomez', 'daniel@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-12 01:19:24'),
+(11, 3, 3, 'Valentina', 'Castro', 'valentina@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-12 01:19:24'),
+(12, 3, 4, 'Sebastian', 'Lopez', 'sebastian@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-12 01:19:24'),
+(13, 3, 4, 'Camila', 'Rodriguez', 'camila@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-12 01:19:24'),
+(14, 3, 5, 'Mateo', 'Perez', 'mateo@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-12 01:19:24'),
+(15, 3, 5, 'Isabella', 'Moreno', 'isabella@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-12 01:19:24'),
+(16, 3, 6, 'Juan', 'Vargas', 'juan@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-12 01:19:24'),
+(17, 3, 6, 'Mariana', 'Sanchez', 'mariana@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-12 01:19:24'),
+(18, 3, 7, 'Nicolas', 'Herrera', 'nicolas@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-12 01:19:24'),
+(19, 3, 7, 'Gabriela', 'Diaz', 'gabriela@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-12 01:19:24'),
+(20, 3, 8, 'Samuel', 'Ortiz', 'samuel@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-12 01:19:24'),
+(21, 3, 8, 'Lucia', 'Mendoza', 'lucia@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-12 01:19:24'),
+(22, 3, 7, 'David', 'Rojas', 'david@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-12 01:19:24'),
+(23, 3, 5, 'Paula', 'Jimenez', 'paula@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-12 01:19:24'),
+(24, 3, 4, 'Diego', 'Navarro', 'diego@encuestas360.com', '$2y$12$M3CWfp1/7GQ8AmpoeZSwsexX4lwj0OcUhXlweU7J2ocxFVYt6DlHm', 'activo', '2026-11-12 01:19:24'),
+(25, 4, 1, 'Natalia', 'Fernandez', 'natalia@encuestas360.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.', 'activo', '2026-11-12 01:31:39'),
+(26, 4, 1, 'Ricardo', 'Molina', 'ricardo@encuestas360.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.', 'activo', '2026-11-12 01:31:39'),
+(27, 4, 1, 'Patricia', 'Cortes', 'patricia@encuestas360.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.', 'activo', '2026-11-12 01:31:39'),
+(28, 4, 1, 'Fernando', 'Silva', 'fernando@encuestas360.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.', 'activo', '2026-11-12 01:31:39'),
+(29, 2, 2, 'Andrea', 'Quintero', 'andrea@encuestas360.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'activo', '2026-11-12 01:31:39'),
+(30, 2, 3, 'Monica', 'Salazar', 'monica@encuestas360.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'activo', '2026-11-12 01:31:39'),
+(31, 2, 4, 'Felipe', 'Cardona', 'felipe@encuestas360.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'activo', '2026-11-12 01:31:39'),
+(32, 2, 5, 'Daniela', 'Acosta', 'daniela@encuestas360.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'activo', '2026-11-12 01:31:39'),
+(33, 2, 6, 'Alejandro', 'Velez', 'alejandro@encuestas360.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'activo', '2026-11-12 01:31:39'),
+(34, 2, 7, 'Carolina', 'Mejia', 'carolina@encuestas360.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'activo', '2026-11-12 01:31:39'),
+(35, 2, 8, 'Jorge', 'Cabrera', 'jorge@encuestas360.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'activo', '2026-11-12 01:31:39');
 
 -- --------------------------------------------------------
 
@@ -547,7 +693,7 @@ ALTER TABLE `barrios`
 -- AUTO_INCREMENT de la tabla `cargas`
 --
 ALTER TABLE `cargas`
-  MODIFY `id_carga` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
+  MODIFY `id_carga` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
 
 --
 -- AUTO_INCREMENT de la tabla `comunas`
@@ -559,25 +705,25 @@ ALTER TABLE `comunas`
 -- AUTO_INCREMENT de la tabla `encuestas`
 --
 ALTER TABLE `encuestas`
-  MODIFY `id_encuesta` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
+  MODIFY `id_encuesta` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=8;
 
 --
 -- AUTO_INCREMENT de la tabla `georreferenciacion`
 --
 ALTER TABLE `georreferenciacion`
-  MODIFY `id_geo` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
+  MODIFY `id_geo` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=8;
 
 --
 -- AUTO_INCREMENT de la tabla `historial_estados`
 --
 ALTER TABLE `historial_estados`
-  MODIFY `id_historial` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
+  MODIFY `id_historial` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=12;
 
 --
 -- AUTO_INCREMENT de la tabla `menores`
 --
 ALTER TABLE `menores`
-  MODIFY `id_menor` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
+  MODIFY `id_menor` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
 -- AUTO_INCREMENT de la tabla `puntos_atencion`
@@ -589,7 +735,7 @@ ALTER TABLE `puntos_atencion`
 -- AUTO_INCREMENT de la tabla `revisiones`
 --
 ALTER TABLE `revisiones`
-  MODIFY `id_revision` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
+  MODIFY `id_revision` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
 
 --
 -- AUTO_INCREMENT de la tabla `roles`
@@ -601,13 +747,13 @@ ALTER TABLE `roles`
 -- AUTO_INCREMENT de la tabla `solicitantes`
 --
 ALTER TABLE `solicitantes`
-  MODIFY `id_solicitante` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
+  MODIFY `id_solicitante` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
 
 --
 -- AUTO_INCREMENT de la tabla `solicitudes`
 --
 ALTER TABLE `solicitudes`
-  MODIFY `id_solicitud` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
+  MODIFY `id_solicitud` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
 
 --
 -- AUTO_INCREMENT de la tabla `usuarios`

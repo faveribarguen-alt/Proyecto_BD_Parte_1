@@ -31,7 +31,7 @@ class AuthController {
                 // Redirigir según el rol del usuario
                 switch ((int) $_SESSION['id_rol']) {
                     case 1: // Enrutador
-                        header("Location: index.php?action=bitacora");
+                        header("Location: index.php?action=enrutador_inicio");
                         break;
                     case 2: // Ventanilla
                         header("Location: index.php?action=ventanilla_inicio");

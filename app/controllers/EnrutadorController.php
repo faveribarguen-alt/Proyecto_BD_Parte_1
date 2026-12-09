@@ -7,6 +7,20 @@ require_once __DIR__ . '/../models/PuntoModel.php';
 
 class EnrutadorController {
 
+    public function mostrarInicio() {
+        requerirRol([1]);
+
+        $solicitudModel = new SolicitudModel();
+        $cargaModel = new CargaModel();
+
+        $resumen = $solicitudModel->obtenerResumenEnrutador();
+        $solicitudesRecientes = $solicitudModel->obtenerSolicitudesRecientesEnrutador();
+        $hojasProgramadas = $cargaModel->contarHojasProgramadas();
+        $hojasRecientes = $cargaModel->obtenerHojasRecientes();
+
+        require_once __DIR__ . '/../views/enrutador/inicio.php';
+    }
+
     public function mostrarBitacora() {
         requerirRol([1]);
 
@@ -21,20 +35,6 @@ class EnrutadorController {
         $solicitudes = $modelo->obtenerSolicitudesDelDia($fecha);
 
         require_once __DIR__ . '/../views/enrutador/bitacora.php';
-    }
-
-    public function mostrarInicio() {
-        requerirRol([1]);
-
-        $solicitudModel = new SolicitudModel();
-        $cargaModel = new CargaModel();
-
-        $resumen = $solicitudModel->obtenerResumenEnrutador();
-        $solicitudesRecientes = $solicitudModel->obtenerSolicitudesRecientesEnrutador();
-        $hojasProgramadas = $cargaModel->contarHojasProgramadas();
-        $hojasRecientes = $cargaModel->obtenerHojasRecientes();
-
-        require_once __DIR__ . '/../views/enrutador/inicio.php';
     }
 
     // GEORREFERENCIACIÓN
