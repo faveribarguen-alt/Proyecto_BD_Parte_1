@@ -11,18 +11,14 @@ class InformeModel {
 
     // Cuántas solicitudes hay por estado en un rango de fechas
     public function solicitudesPorEstado($desde, $hasta) {
-        $query = "SELECT estado, COUNT(*) AS total
-                  FROM solicitudes
-                  WHERE fecha_radicacion >= :desde
-                    AND fecha_radicacion < DATE_ADD(:hasta, INTERVAL 1 DAY)
-                  GROUP BY estado";
-
-        $stmt = $this->conn->prepare($query);
+        $stmt = $this->conn->prepare("CALL sp_resumen_por_estado(:desde, :hasta)");
         $stmt->bindValue(':desde', $desde);
         $stmt->bindValue(':hasta', $hasta);
         $stmt->execute();
+        $filas = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $stmt->closeCursor();
 
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return $filas;
     }
 
     // cuántas solicitudes hay por punto de atención

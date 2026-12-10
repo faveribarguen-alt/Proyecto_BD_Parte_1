@@ -46,9 +46,7 @@ switch ($action) {
     case 'logout':
         $authController->logout();
         break;
-    case 'enrutador_inicio':
-    $enrutadorController->mostrarInicio();
-    break;
+
 
     // RUTAS DE VENTANILLA
     case 'ventanilla_inicio':
@@ -70,26 +68,37 @@ switch ($action) {
     case 'ventanilla_hojas':
         $hojaRutaController->listarEntregas();
         break;
+        
 
     // RUTAS DE ENRUTADOR
+    case 'enrutador_inicio':
+        $enrutadorController->mostrarInicio();
+        break;
+
     case 'bitacora':
         $enrutadorController->mostrarBitacora();
         break;
+        
     case 'georreferenciacion':
         $enrutadorController->mostrarGeorreferenciacion();
         break;
+
     case 'distribucion_visitas':
         $enrutadorController->mostrarDistribucionVisitas();
         break;
+
     case 'confirmar_distribucion':
         $enrutadorController->confirmarDistribucion();
         break;
+
     case 'hojas_ruta':
         $hojaRutaController->listar();
         break;
+
     case 'entregar_hoja':
         $hojaRutaController->entregar();
         break;
+
     case 'generar_hoja':
         $hojaRutaController->generar();
         break;
@@ -107,21 +116,26 @@ switch ($action) {
 
 
     // RUTAS DE ENCUESTADOR
-        case 'panel_encuestador':
+    case 'panel_encuestador':
         $encuestadorController->mostrarPanel();
         break;
+
     case 'hoja_encuestador':
         $encuestadorController->mostrarHoja();
         break;
+
     case 'encuesta_nueva':
         $encuestadorController->nuevaEncuesta();
         break;
+
     case 'encuesta_guardar':
         $encuestadorController->guardarEncuesta();
         break;
+
     case 'encuestador_encuestas':
         $encuestadorController->misEncuestas();
         break;
+
     case 'encuesta_ver':
         $encuestadorController->verEncuesta();
         break;
@@ -131,18 +145,23 @@ switch ($action) {
     case 'panel_calidad':
         $calidadController->mostrarPanel();
         break;
+
     case 'revisar_encuesta':
         $calidadController->revisar();
         break;
+
     case 'revision_guardar':
         $calidadController->guardarRevision();
         break;
+
     case 'calidad_historial':
         $calidadController->historial();
         break;
+
     case 'calidad_detalle':
         $calidadController->detalle();
         break;
+
     case 'calidad_indicadores':
         $calidadController->indicadores();
         break;
@@ -169,9 +188,11 @@ switch ($action) {
     case 'admin_solicitudes':
         $adminSolicitudesController->listar();
         break;
+
     case 'admin_solicitud_ver':
         $adminSolicitudesController->ver();
         break;
+
     case 'admin_solicitudes_csv':
         $adminSolicitudesController->exportarCsv();
         break;
@@ -179,21 +200,27 @@ switch ($action) {
     case 'admin_usuarios':
         $adminUsuariosController->listar();
         break;
+
     case 'admin_usuario_nuevo':
         $adminUsuariosController->nuevo();
         break;
+
     case 'admin_usuario_crear':
         $adminUsuariosController->crear();
         break;
+
     case 'admin_usuario_editar':
         $adminUsuariosController->editar();
         break;
+
     case 'admin_usuario_actualizar':
         $adminUsuariosController->actualizar();
         break;
+
     case 'admin_usuario_estado':
         $adminUsuariosController->cambiarEstado();
         break;
+
     case 'admin_usuario_reset':
         $adminUsuariosController->restablecer();
         break;

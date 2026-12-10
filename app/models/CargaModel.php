@@ -32,80 +32,29 @@ class CargaModel {
     // Todo ocurre en una transacción: o se guarda completo o no se guarda nada.
     public function generarCarga($idEncuestador, $idEnrutador, $fechaVisita, $limite = 20) {
         try {
-            // TCL: inicio de la transacción
-            $this->conn->beginTransaction();
-
-            // El encuestador debe existir, estar activo y tener el rol 3
+            // El procedimiento almacenado hace todo el trabajo dentro de la base de datos
             $stmt = $this->conn->prepare(
-                "SELECT id_usuario FROM usuarios WHERE id_usuario = :id AND id_rol = 3 AND estado = 'activo'"
-            );
-            $stmt->bindValue(':id', $idEncuestador, PDO::PARAM_INT);
-            $stmt->execute();
-            if (!$stmt->fetch()) {
-                $this->conn->rollBack();
-                return ['ok' => false, 'error' => 'El encuestador seleccionado no es válido.'];
-            }
-
-            // Solicitudes pendientes: primero las que vencen antes, agrupadas por comuna y barrio.
-            // FOR UPDATE las bloquea para que otro enrutador no las tome al mismo tiempo.
-            $stmt = $this->conn->prepare(
-                "SELECT s.id_solicitud
-                 FROM solicitudes s
-                 INNER JOIN solicitantes so ON s.id_solicitante = so.id_solicitante
-                 INNER JOIN barrios b ON so.id_barrio = b.id_barrio
-                 WHERE s.estado = 'radicada' AND s.id_carga IS NULL
-                 ORDER BY s.fecha_limite ASC, b.id_comuna ASC, b.id_barrio ASC, s.id_solicitud ASC
-                 LIMIT :limite
-                 FOR UPDATE"
-            );
-            $stmt->bindValue(':limite', (int) $limite, PDO::PARAM_INT);
-            $stmt->execute();
-            $ids = $stmt->fetchAll(PDO::FETCH_COLUMN);
-
-            if (count($ids) === 0) {
-                $this->conn->rollBack();
-                return ['ok' => false, 'error' => 'No hay solicitudes pendientes para asignar.'];
-            }
-
-            // DML: se crea la hoja de ruta
-            $stmt = $this->conn->prepare(
-                "INSERT INTO cargas (id_encuestador, id_enrutador, fecha_visita, estado)
-                 VALUES (:enc, :enr, :fecha, 'programada')"
+                "CALL sp_generar_hoja_ruta(:enc, :enr, :fecha, :limite, @id_carga, @cantidad)"
             );
             $stmt->bindValue(':enc', $idEncuestador, PDO::PARAM_INT);
             $stmt->bindValue(':enr', $idEnrutador, PDO::PARAM_INT);
             $stmt->bindValue(':fecha', $fechaVisita);
+            $stmt->bindValue(':limite', (int) $limite, PDO::PARAM_INT);
             $stmt->execute();
-            $idCarga = (int) $this->conn->lastInsertId();
+            $stmt->closeCursor();
 
-            // DML: cada solicitud queda ligada a la hoja y pasa a "asignada", con su registro en el historial
-            $upd = $this->conn->prepare(
-                "UPDATE solicitudes SET id_carga = :carga, estado = 'asignada' WHERE id_solicitud = :sol"
-            );
-            $hist = $this->conn->prepare(
-                "INSERT INTO historial_estados (id_solicitud, estado, id_usuario) VALUES (:sol, 'asignada', :usr)"
-            );
-            foreach ($ids as $idSolicitud) {
-                $upd->bindValue(':carga', $idCarga, PDO::PARAM_INT);
-                $upd->bindValue(':sol', (int) $idSolicitud, PDO::PARAM_INT);
-                $upd->execute();
+            $fila = $this->conn->query("SELECT @id_carga AS id_carga, @cantidad AS cantidad")
+                               ->fetch(PDO::FETCH_ASSOC);
 
-                $hist->bindValue(':sol', (int) $idSolicitud, PDO::PARAM_INT);
-                $hist->bindValue(':usr', $idEnrutador, PDO::PARAM_INT);
-                $hist->execute();
-            }
-
-            // TCL: todo salió bien, se confirma
-            $this->conn->commit();
-            return ['ok' => true, 'id_carga' => $idCarga, 'cantidad' => count($ids)];
+            return ['ok' => true, 'id_carga' => (int) $fila['id_carga'], 'cantidad' => (int) $fila['cantidad']];
 
         } catch (PDOException $e) {
-            // TCL: algo falló, se deshace todo
-            if ($this->conn->inTransaction()) {
-                $this->conn->rollBack();
-            }
+            // Los errores que lanza el procedimiento con SIGNAL traen su propio mensaje
             error_log($e->getMessage());
-            return ['ok' => false, 'error' => 'No se pudo generar la hoja de ruta. Intenta de nuevo.'];
+            $mensaje = ($e->getCode() === '45000')
+                ? $e->errorInfo[2]
+                : 'No se pudo generar la hoja de ruta. Intenta de nuevo.';
+            return ['ok' => false, 'error' => $mensaje];
         }
     }
 
